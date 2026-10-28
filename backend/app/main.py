@@ -79,3 +79,33 @@ def cadastrar_pessoa(dados: PessoaEntrada):
             status_code=503,
             detail="Não foi possível cadastrar a pessoa.",
         ) from None
+
+
+@app.get("/pessoas/{pessoa_id}", response_model=Pessoa)
+def consultar_pessoa(pessoa_id: int):
+    if pessoa_id < 1:
+        raise HTTPException(status_code=422, detail="O id deve ser positivo.")
+
+    try:
+        with conectar() as conexao:
+            with conexao.cursor(row_factory=dict_row) as cursor:
+                cursor.execute(
+                    """
+                    SELECT id, nome, telefone
+                    FROM public.pessoas
+                    WHERE id = %s
+                    """,
+                    (pessoa_id,),
+                )
+                pessoa = cursor.fetchone()
+    except psycopg.Error:
+        logger.error("Falha ao consultar pessoa no banco")
+        raise HTTPException(
+            status_code=503,
+            detail="Não foi possível consultar a pessoa.",
+        ) from None
+
+    if pessoa is None:
+        raise HTTPException(status_code=404, detail="Pessoa não encontrada.")
+
+    return pessoa
