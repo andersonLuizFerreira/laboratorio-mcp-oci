@@ -46,3 +46,36 @@ def listar_pessoas(
             status_code=503,
             detail="Não foi possível consultar as pessoas.",
         ) from None
+
+
+from pydantic import ConfigDict, Field
+
+
+class PessoaEntrada(BaseModel):
+    model_config = ConfigDict(str_strip_whitespace=True, extra="forbid")
+
+    nome: str = Field(min_length=1, max_length=150)
+    telefone: str = Field(min_length=1, max_length=30)
+
+
+@app.post("/pessoas", response_model=Pessoa, status_code=201)
+def cadastrar_pessoa(dados: PessoaEntrada):
+    try:
+        with conectar() as conexao:
+            with conexao.cursor(row_factory=dict_row) as cursor:
+                cursor.execute(
+                    """
+                    INSERT INTO public.pessoas (nome, telefone)
+                    VALUES (%s, %s)
+                    RETURNING id, nome, telefone
+                    """,
+                    (dados.nome, dados.telefone),
+                )
+                pessoa = cursor.fetchone()
+        return pessoa
+    except psycopg.Error:
+        logger.error("Falha ao cadastrar pessoa no banco")
+        raise HTTPException(
+            status_code=503,
+            detail="Não foi possível cadastrar a pessoa.",
+        ) from None
