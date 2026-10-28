@@ -1,0 +1,6 @@
+secrets/
+.env
+compose.yaml.bak-*
+__pycache__/
+*.py[cod]
+.venv/
