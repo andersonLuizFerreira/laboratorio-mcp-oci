@@ -64,35 +64,40 @@
         const campoTelefone = document.getElementById("telefone");
         const botaoCadastrar = formulario.querySelector('button[type="submit"]');
         
-        botao.addEventListener("click", async function () {
+        async function carregarPessoas() {
             mensagem.textContent = "Carregando pessoas...";
 
             try {
                 const resposta = await fetch("/pessoas");
 
-            if (!resposta.ok) {
+                if (!resposta.ok) {
                 throw new Error(`Erro HTTP ${resposta.status}`);
-            }
+                }
 
-            const pessoas = await resposta.json();
-            //Limpa a lista para não duplicar os itens a cada clique
-            lista.replaceChildren();
+                const pessoas = await resposta.json();
+                //Limpa a lista para não duplicar os itens a cada clique
+                lista.replaceChildren();
 
-            //Cria um item visual para cada pessoa recebida
-            for (const pessoa of pessoas){
-                const item = document.createElement("li");
-                item.classList.add("list-group-item");
-                item.textContent = `${pessoa.id} - ${pessoa.nome} - ${pessoa.telefone}`;
-                lista.appendChild(item);
-            }
+                //Cria um item visual para cada pessoa recebida
+                for (const pessoa of pessoas){
+                    const item = document.createElement("li");
+                    item.classList.add("list-group-item");
+                    item.textContent = `${pessoa.id} - ${pessoa.nome} - ${pessoa.telefone}`;
+                    lista.appendChild(item);
+                }
 
-            console.log(pessoas);
-            mensagem.textContent = `${pessoas.length} pessoa(s) nesta consulta.`;
+                console.log(pessoas);
+                mensagem.textContent = `${pessoas.length} pessoa(s) nesta consulta.`;
+                return true; // Informa que a consulta terminou com sucesso.
             } catch (erro) {
                 console.error(erro);
                 mensagem.textContent = "Não foi possível carregar as pessoas.";
+                return false; // Informa que a consulta falhou.
             }
-        });
+        }
+        
+        // Executa a função quando o botão recebe um clique.
+        botao.addEventListener("click", carregarPessoas);
 
         formulario.addEventListener("submit", async function (evento) {
            //Impede o envio tradicional, que recarregaria a pagina.
@@ -126,7 +131,16 @@
                 const pessoa = await resposta.json();
 
                 formulario.reset();
-                mensagem.textContent = `Pessoa cadastrada com o ID ${pessoa.id}`;
+
+                // Consulta novamente a API e atualiza a lista na tela.
+                const listaAtualizada = await carregarPessoas();
+
+                if (listaAtualizada) {
+                    mensagem.textContent = `Pessoa cadastrada com o ID ${pessoa.id}. Lista atualizada.`;
+                } else {
+                    mensagem.textContent =
+                        `Pessoa cadastrada com o ID ${pessoa.id}, mas não foi possível atualizar a lista. Clique em Carregar pessoas.`;
+                }
             } catch (erro) {
                 console.error(erro);
                 mensagem.textContent = 
@@ -135,7 +149,7 @@
                 botaoCadastrar.disabled = false;
             }
         });
-</script>
+    </script>
 
 </body>
 </html>
