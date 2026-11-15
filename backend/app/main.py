@@ -1,26 +1,30 @@
 import logging
-
 import psycopg
+
 from fastapi import FastAPI, HTTPException, Query
 from psycopg.rows import dict_row
-from pydantic import BaseModel
-
+from pydantic import BaseModel, ConfigDict, Field
 from app.db import conectar
 
 app = FastAPI(title="Laboratório MCP")
 logger = logging.getLogger(__name__)
 
-
+# Modelos de dados: entrada e resposta da API
 class Pessoa(BaseModel):
     id: int
     nome: str
     telefone: str
 
+class PessoaEntrada(BaseModel):
+    model_config = ConfigDict(str_strip_whitespace=True, extra="forbid")
 
+    nome: str = Field(min_length=1, max_length=150)
+    telefone: str = Field(min_length=1, max_length=30)
+
+# Rotas GET: saúde da API e consulta de pessoas
 @app.get("/health")
 def health():
     return {"status": "ok"}
-
 
 @app.get("/pessoas", response_model=list[Pessoa])
 def listar_pessoas(
@@ -46,40 +50,6 @@ def listar_pessoas(
             status_code=503,
             detail="Não foi possível consultar as pessoas.",
         ) from None
-
-
-from pydantic import ConfigDict, Field
-
-
-class PessoaEntrada(BaseModel):
-    model_config = ConfigDict(str_strip_whitespace=True, extra="forbid")
-
-    nome: str = Field(min_length=1, max_length=150)
-    telefone: str = Field(min_length=1, max_length=30)
-
-
-@app.post("/pessoas", response_model=Pessoa, status_code=201)
-def cadastrar_pessoa(dados: PessoaEntrada):
-    try:
-        with conectar() as conexao:
-            with conexao.cursor(row_factory=dict_row) as cursor:
-                cursor.execute(
-                    """
-                    INSERT INTO public.pessoas (nome, telefone)
-                    VALUES (%s, %s)
-                    RETURNING id, nome, telefone
-                    """,
-                    (dados.nome, dados.telefone),
-                )
-                pessoa = cursor.fetchone()
-        return pessoa
-    except psycopg.Error:
-        logger.error("Falha ao cadastrar pessoa no banco")
-        raise HTTPException(
-            status_code=503,
-            detail="Não foi possível cadastrar a pessoa.",
-        ) from None
-
 
 @app.get("/pessoas/{pessoa_id}", response_model=Pessoa)
 def consultar_pessoa(pessoa_id: int):
@@ -109,3 +79,67 @@ def consultar_pessoa(pessoa_id: int):
         raise HTTPException(status_code=404, detail="Pessoa não encontrada.")
 
     return pessoa
+
+
+# Rota POST: cadastro de pessoas
+@app.post("/pessoas", response_model=Pessoa, status_code=201)
+def cadastrar_pessoa(dados: PessoaEntrada):
+    try:
+        with conectar() as conexao:
+            with conexao.cursor(row_factory=dict_row) as cursor:
+                cursor.execute(
+                    """
+                    INSERT INTO public.pessoas (nome, telefone)
+                    VALUES (%s, %s)
+                    RETURNING id, nome, telefone
+                    """,
+                    (dados.nome, dados.telefone),
+                )
+                pessoa = cursor.fetchone()
+        return pessoa
+    except psycopg.Error:
+        logger.error("Falha ao cadastrar pessoa no banco")
+        raise HTTPException(
+            status_code=503,
+            detail="Não foi possível cadastrar a pessoa.",
+        ) from None
+
+# Rota PUT: atualização de uma pessoa
+@app.put("/pessoas/{pessoa_id}", response_model=Pessoa)
+def atualizar_pessoa(pessoa_id: int, dados: PessoaEntrada):
+    # Validação acrescentada: mantém a mesma regra da consulta por ID.
+    if pessoa_id < 1:
+        raise HTTPException(
+            status_code=422,
+            detail="O id deve ser positivo.",
+        )
+    try:
+        with conectar() as conexao:
+            with conexao.cursor(row_factory=dict_row) as cursor:
+                cursor.execute(
+                    """
+                    UPDATE public.pessoas
+                    SET nome = %s,
+                        telefone = %s
+                    WHERE id = %s
+                    RETURNING id, nome, telefone
+                    """,
+                    (dados.nome, dados.telefone, pessoa_id),
+                )
+                pessoa = cursor.fetchone()
+    except psycopg.Error:
+        logger.error("Falha ao editar registro no banco")
+        raise HTTPException(
+            status_code=503,
+            detail="Não foi possível editar a pessoa.",
+        ) from None
+    
+    #se o ID não existe, nenhuma linha
+    # é atualizada e fetchone() retorna None.
+    if pessoa is None:
+        raise HTTPException(
+            status_code=404,
+            detail="Pessoa não encontrada.",
+        )
+    return pessoa
+        
