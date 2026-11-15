@@ -29,6 +29,10 @@
             <button type="submit" class="btn btn-success">
                 Cadastrar pessoa
             </button>
+
+            <button type="button" id="cancelar-edicao" class="btn btn-outline-secondary" hidden>
+                Cancelar Edição
+            </button>
         </form>
         <button type="button" id="carregar-pessoas" class="btn btn-primary">
             Carregar pessoas
@@ -46,6 +50,8 @@
         const campoNome = document.getElementById("nome");
         const campoTelefone = document.getElementById("telefone");
         const botaoCadastrar = formulario.querySelector('button[type="submit"]');
+        const botaoCancelar = document.getElementById("cancelar-edicao");
+
         let pessoaEmEdicao = null;
 
         async function carregarPessoas() {
@@ -86,7 +92,7 @@
                     botaoEditar.addEventListener("click", function () {
                         pessoaEmEdicao = pessoa.id;
                         botaoCadastrar.textContent = "Salvar alterações";
-
+                        botaoCancelar.hidden = false;
                         campoNome.value = pessoa.nome;
                         campoTelefone.value = pessoa.telefone;
 
@@ -103,6 +109,7 @@
 
                 console.log(pessoas);
                 mensagem.textContent = `${pessoas.length} pessoa(s) nesta consulta.`;
+                
                 return true; // Informa que a consulta terminou com sucesso.
             } catch (erro) {
                 console.error(erro);
@@ -113,6 +120,16 @@
 
         // Executa a função quando o botão recebe um clique.
         botao.addEventListener("click", carregarPessoas);
+
+        botaoCancelar.addEventListener("click", function () {
+            formulario.reset();
+            pessoaEmEdicao = null;
+            botaoCadastrar.textContent = "Cadastrar pessoa";
+            botaoCancelar.hidden = true;
+
+            mensagem.textContent = "Edição cancelada.";
+            campoNome.focus();
+        });
 
         formulario.addEventListener("submit", async function (evento) {
             //Impede o envio tradicional, que recarregaria a pagina.
@@ -138,9 +155,11 @@
             const metodo = editando ? "PUT" : "POST";
 
             botaoCadastrar.disabled = true;
-            mensagem.textContent = editando 
-            ? "Salvando alterações..."
-            : "Cadastrando...";
+            botaoCancelar.disabled = true;
+
+            mensagem.textContent = editando
+                ? "Salvando alterações..."
+                : "Cadastrando...";
 
             try {
                 const resposta = await fetch(url, {
@@ -155,11 +174,12 @@
                 }
 
                 const pessoa = await resposta.json();
-                
+
                 //Após sucesso, retorna ao modo de cadastro.
                 formulario.reset();
                 pessoaEmEdicao = null;
                 botaoCadastrar.textContent = "Cadastrar Pessoa";
+                botaoCancelar.hidden = true;
 
                 // Consulta novamente a API e atualiza a lista na tela.
                 const listaAtualizada = await carregarPessoas();
@@ -172,13 +192,14 @@
                     ? `${resultado} Lista Atualizada.`
                     : `${resultado} Não foi possível atualizar a lista. Clique em carregar pessoas.`;
 
-                
+
             } catch (erro) {
                 console.error(erro);
                 mensagem.textContent =
                     "Não foi possível confirmar a operação. Consulte a lista antes de tentar novamente.";
             } finally {
                 botaoCadastrar.disabled = false;
+                botaoCancelar.disabled = false;
             }
         });
     </script>
