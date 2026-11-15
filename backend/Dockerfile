@@ -10,6 +10,7 @@ RUN pip install --no-cache-dir -r requirements.lock \
     && useradd --uid 10001 --create-home appuser
 
 COPY app ./app
+COPY frontend ./frontend
 
 USER appuser
 

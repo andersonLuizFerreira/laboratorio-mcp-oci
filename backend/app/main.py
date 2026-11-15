@@ -1,6 +1,8 @@
 import logging
 import psycopg
 
+from pathlib import Path
+from fastapi.responses import FileResponse
 from fastapi import FastAPI, HTTPException, Query
 from psycopg.rows import dict_row
 from pydantic import BaseModel, ConfigDict, Field
@@ -8,6 +10,7 @@ from app.db import conectar
 
 app = FastAPI(title="Laboratório MCP")
 logger = logging.getLogger(__name__)
+FRONTEND_DIR = Path(__file__).resolve().parent.parent / "frontend"
 
 # Modelos de dados: entrada e resposta da API
 class Pessoa(BaseModel):
@@ -20,6 +23,14 @@ class PessoaEntrada(BaseModel):
 
     nome: str = Field(min_length=1, max_length=150)
     telefone: str = Field(min_length=1, max_length=30)
+
+#Pagina inicial do frontend
+@app.get("/", response_class=FileResponse)
+def pagina_inicial():
+    return FileResponse(
+        FRONTEND_DIR / "main.html",
+        media_type="text/html",
+    )
 
 # Rotas GET: saúde da API e consulta de pessoas
 @app.get("/health")
