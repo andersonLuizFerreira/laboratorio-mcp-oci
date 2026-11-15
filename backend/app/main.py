@@ -143,3 +143,37 @@ def atualizar_pessoa(pessoa_id: int, dados: PessoaEntrada):
         )
     return pessoa
         
+#Rota para exclusão de registro
+@app.delete("/pessoas/{pessoa_id}", response_model=Pessoa)
+def excluir_registro(pessoa_id: int):
+    #Validação de id
+    if pessoa_id < 1:
+        raise HTTPException(
+            status_code=422,
+            detail="O id deve ser maior que zero!.",
+        )
+    try:
+        with conectar() as conexao:
+            with conexao.cursor(row_factory=dict_row) as cursor:
+                cursor.execute(
+                    """
+                    DELETE FROM public.pessoas
+                    WHERE id = %s
+                    RETURNING id, nome, telefone
+                    """, (pessoa_id,)
+                )
+                pessoa = cursor.fetchone()
+    except psycopg.Error:
+        logger.error("Falha ao excluir o registro do banco")
+        raise HTTPException(
+            status_code=503,
+            detail="Não foi possível ecluir este registro do banco",
+        ) from None
+    if pessoa is None:
+        raise HTTPException(
+            status_code=404,
+            detail="Pessoa não encontrada.",
+        )
+    return pessoa    
+
+    
