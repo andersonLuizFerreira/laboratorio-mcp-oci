@@ -1,17 +1,16 @@
 <!DOCTYPE html>
 <html lang="pt-BR">
+
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    
-    <link
-    href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.8/dist/css/bootstrap.min.css"
-    rel="stylesheet"
-    >
-    
+
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.8/dist/css/bootstrap.min.css" rel="stylesheet">
+
     <title>Laboratório MCP</title>
 
 </head>
+
 <body class="bg-light">
     <main class="container py-5">
         <h1>Cadastro de pessoas</h1>
@@ -19,35 +18,19 @@
         <form id="form-pessoa" class="mb-4">
             <div class="mb-3">
                 <label for="nome" class="form-label">Nome</label>
-                <input
-                    type="text"
-                    id="nome"
-                    name="nome"
-                    class="form-control"
-                    maxlength="150"
-                    required
-                >
+                <input type="text" id="nome" name="nome" class="form-control" maxlength="150" required>
             </div>
-        
+
             <div class="mb-3">
                 <label for="telefone" class="form-label">Telefone</label>
-                <input
-                    type="tel"
-                    id="telefone"
-                    name="telefone"
-                    class="form-control"
-                    maxlength="30"
-                    required
-                >
+                <input type="tel" id="telefone" name="telefone" class="form-control" maxlength="30" required>
             </div>
-        
+
             <button type="submit" class="btn btn-success">
                 Cadastrar pessoa
             </button>
         </form>
-        <button type="button" 
-                id="carregar-pessoas"
-                class="btn btn-primary">
+        <button type="button" id="carregar-pessoas" class="btn btn-primary">
             Carregar pessoas
         </button>
 
@@ -63,7 +46,8 @@
         const campoNome = document.getElementById("nome");
         const campoTelefone = document.getElementById("telefone");
         const botaoCadastrar = formulario.querySelector('button[type="submit"]');
-        
+        let pessoaEmEdicao = null;
+
         async function carregarPessoas() {
             mensagem.textContent = "Carregando pessoas...";
 
@@ -71,18 +55,49 @@
                 const resposta = await fetch("/pessoas");
 
                 if (!resposta.ok) {
-                throw new Error(`Erro HTTP ${resposta.status}`);
+                    throw new Error(`Erro HTTP ${resposta.status}`);
                 }
 
                 const pessoas = await resposta.json();
                 //Limpa a lista para não duplicar os itens a cada clique
                 lista.replaceChildren();
 
-                //Cria um item visual para cada pessoa recebida
-                for (const pessoa of pessoas){
+                // Cria uma linha com os dados e um botão Editar.
+                for (const pessoa of pessoas) {
                     const item = document.createElement("li");
-                    item.classList.add("list-group-item");
-                    item.textContent = `${pessoa.id} - ${pessoa.nome} - ${pessoa.telefone}`;
+                    item.classList.add(
+                        "list-group-item",
+                        "d-flex",
+                        "justify-content-between",
+                        "align-items-center",
+                        "gap-3"
+                    );
+
+                    // Separa o texto do botão dentro da mesma linha.
+                    const texto = document.createElement("span");
+                    texto.textContent =
+                        `${pessoa.id} - ${pessoa.nome} - ${pessoa.telefone}`;
+
+                    const botaoEditar = document.createElement("button");
+                    botaoEditar.type = "button";
+                    botaoEditar.classList.add("btn", "btn-outline-primary", "btn-sm");
+                    botaoEditar.textContent = "Editar";
+
+                    botaoEditar.addEventListener("click", function () {
+                        pessoaEmEdicao = pessoa.id;
+                        botaoCadastrar.textContent = "Salvar alterações";
+
+                        campoNome.value = pessoa.nome;
+                        campoTelefone.value = pessoa.telefone;
+
+                        mensagem.textContent =
+                            `Editando a pessoa ${pessoa.id}`;
+
+                        campoNome.focus();
+                    });
+
+                    item.appendChild(texto);
+                    item.appendChild(botaoEditar);
                     lista.appendChild(item);
                 }
 
@@ -95,56 +110,73 @@
                 return false; // Informa que a consulta falhou.
             }
         }
-        
+
         // Executa a função quando o botão recebe um clique.
         botao.addEventListener("click", carregarPessoas);
 
         formulario.addEventListener("submit", async function (evento) {
-           //Impede o envio tradicional, que recarregaria a pagina.
-           evento.preventDefault();
-           
-           const dados = {
-            nome: campoNome.value.trim(),
-            telefone: campoTelefone.value.trim()
-           };
+            //Impede o envio tradicional, que recarregaria a pagina.
+            evento.preventDefault();
 
-           if(!dados.nome || !dados.telefone){
-             mensagem.textContent = "Preencha o nome e o telefone.";
-             return;
-           }
+            const dados = {
+                nome: campoNome.value.trim(),
+                telefone: campoTelefone.value.trim()
+            };
 
-           botaoCadastrar.disabled = true;
-           mensagem.textContent = "Cadastrando...";
+            if (!dados.nome || !dados.telefone) {
+                mensagem.textContent = "Preencha o nome e o telefone.";
+                return;
+            }
 
-           try {
-                const resposta = await fetch("/pessoas", {
-                    method: "POST",
+            //Guarda qual operação será realizada nete envio
+            const editando = pessoaEmEdicao !== null;
+
+            const url = editando
+                ? `/pessoas/${pessoaEmEdicao}`
+                : "/pessoas";
+
+            const metodo = editando ? "PUT" : "POST";
+
+            botaoCadastrar.disabled = true;
+            mensagem.textContent = editando 
+            ? "Salvando alterações..."
+            : "Cadastrando...";
+
+            try {
+                const resposta = await fetch(url, {
+                    method: metodo,
                     headers: {
                         "Content-type": "application/json"
                     },
                     body: JSON.stringify(dados)
                 });
-                if (!resposta.ok){
+                if (!resposta.ok) {
                     throw new Error(`Erro HTTP ${resposta.status}`);
                 }
 
                 const pessoa = await resposta.json();
-
+                
+                //Após sucesso, retorna ao modo de cadastro.
                 formulario.reset();
+                pessoaEmEdicao = null;
+                botaoCadastrar.textContent = "Cadastrar Pessoa";
 
                 // Consulta novamente a API e atualiza a lista na tela.
                 const listaAtualizada = await carregarPessoas();
 
-                if (listaAtualizada) {
-                    mensagem.textContent = `Pessoa cadastrada com o ID ${pessoa.id}. Lista atualizada.`;
-                } else {
-                    mensagem.textContent =
-                        `Pessoa cadastrada com o ID ${pessoa.id}, mas não foi possível atualizar a lista. Clique em Carregar pessoas.`;
-                }
+                const resultado = editando
+                    ? `Pessoa com ID ${pessoa.id} atualizada.`
+                    : `Pessoa cadastrada com ID  ${pessoa.id}.`;
+
+                mensagem.textContent = listaAtualizada
+                    ? `${resultado} Lista Atualizada.`
+                    : `${resultado} Não foi possível atualizar a lista. Clique em carregar pessoas.`;
+
+                
             } catch (erro) {
                 console.error(erro);
-                mensagem.textContent = 
-                    "Não foi possível confirmar o cadastro. Consulte a lista antes de tentar novamente!";
+                mensagem.textContent =
+                    "Não foi possível confirmar a operação. Consulte a lista antes de tentar novamente.";
             } finally {
                 botaoCadastrar.disabled = false;
             }
@@ -152,4 +184,5 @@
     </script>
 
 </body>
+
 </html>
