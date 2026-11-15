@@ -16,7 +16,35 @@
     <main class="container py-5">
         <h1>Cadastro de pessoas</h1>
         <p>Consulte e gerencie as pessoas cadastradas.</p>
-
+        <form id="form-pessoa" class="mb-4">
+            <div class="mb-3">
+                <label for="nome" class="form-label">Nome</label>
+                <input
+                    type="text"
+                    id="nome"
+                    name="nome"
+                    class="form-control"
+                    maxlength="150"
+                    required
+                >
+            </div>
+        
+            <div class="mb-3">
+                <label for="telefone" class="form-label">Telefone</label>
+                <input
+                    type="tel"
+                    id="telefone"
+                    name="telefone"
+                    class="form-control"
+                    maxlength="30"
+                    required
+                >
+            </div>
+        
+            <button type="submit" class="btn btn-success">
+                Cadastrar pessoa
+            </button>
+        </form>
         <button type="button" 
                 id="carregar-pessoas"
                 class="btn btn-primary">
@@ -31,7 +59,11 @@
         const botao = document.getElementById("carregar-pessoas");
         const mensagem = document.getElementById("mensagem");
         const lista = document.getElementById("lista-pessoas");
-
+        const formulario = document.getElementById("form-pessoa");
+        const campoNome = document.getElementById("nome");
+        const campoTelefone = document.getElementById("telefone");
+        const botaoCadastrar = formulario.querySelector('button[type="submit"]');
+        
         botao.addEventListener("click", async function () {
             mensagem.textContent = "Carregando pessoas...";
 
@@ -61,7 +93,49 @@
                 mensagem.textContent = "Não foi possível carregar as pessoas.";
             }
         });
-    </script>
+
+        formulario.addEventListener("submit", async function (evento) {
+           //Impede o envio tradicional, que recarregaria a pagina.
+           evento.preventDefault();
+           
+           const dados = {
+            nome: campoNome.value.trim(),
+            telefone: campoTelefone.value.trim()
+           };
+
+           if(!dados.nome || !dados.telefone){
+             mensagem.textContent = "Preencha o nome e o telefone.";
+             return;
+           }
+
+           botaoCadastrar.disabled = true;
+           mensagem.textContent = "Cadastrando...";
+
+           try {
+                const resposta = await fetch("/pessoas", {
+                    method: "POST",
+                    headers: {
+                        "Content-type": "application/json"
+                    },
+                    body: JSON.stringify(dados)
+                });
+                if (!resposta.ok){
+                    throw new Error(`Erro HTTP ${resposta.status}`);
+                }
+
+                const pessoa = await resposta.json();
+
+                formulario.reset();
+                mensagem.textContent = `Pessoa cadastrada com o ID ${pessoa.id}`;
+            } catch (erro) {
+                console.error(erro);
+                mensagem.textContent = 
+                    "Não foi possível confirmar o cadastro. Consulte a lista antes de tentar novamente!";
+            } finally {
+                botaoCadastrar.disabled = false;
+            }
+        });
+</script>
 
 </body>
 </html>
