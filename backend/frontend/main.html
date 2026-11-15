@@ -102,14 +102,70 @@
                         campoNome.focus();
                     });
 
+                    const botaoExcluir = document.createElement("button");
+                    botaoExcluir.type = "button";
+                    botaoExcluir.classList.add("btn", "btn-outline-danger", "btn-sm");
+                    botaoExcluir.textContent = "Excluir";
+
+                    botaoExcluir.addEventListener("click", async function () {
+                        //Impede exclusões enquanto um cadastro ou edição está sendo enviado
+                        if (botaoCadastrar.disabled) return;
+
+                        const confirmou = window.confirm(
+                            `Excluir a pessoa ${pessoa.id} - ${pessoa.nome}?`
+                        );
+
+                        if (!confirmou) return;
+
+                        botaoExcluir.disabled = true;
+                        mensagem.textContent = "Excluindo pessoa...";
+
+                        try {
+                            const resposta = await fetch(`/pessoas/${pessoa.id}`, {
+                                method: "DELETE"
+                            });
+
+                            if (!resposta.ok) throw new Error(`Erro HTTP ${resposta.status}`);
+
+                            //Se excluímos a pessoa em edição, restaura o formulario.
+                            if (pessoaEmEdicao === pessoa.id) {
+                                formulario.reset();
+                                pessoaEmEdicao = null;
+                                botaoCadastrar.textContent = "Cadastrar pessoa";
+                                botaoCancelar.hidden = true;
+                            }
+
+                            const listaAtualizada = await carregarPessoas();
+
+                            mensagem.textContent = listaAtualizada
+                                ? `Pessoa com ID ${pessoa.id} excluída. Lista Atualizada.`
+                                : `Pessoa com ID ${pessoa.id} excluída, mas não foi possível atualizar a lista. Clique em Carregar pessoas.`;
+
+                        } catch (erro) {
+                            console.error(erro);
+                            mensagem.textContent =
+                                "Não foi possível confirmar a exclusão. Consulte a lista antes de tentar novamente.";
+                        } finally {
+                            botaoExcluir.disabled = false;
+                        }
+
+                    });
+
+                    // Agrupa os botões lado a lado.
+                    const acoes = document.createElement("div");
+                    acoes.classList.add("d-flex", "gap-2", "flex-shrink-0");
+
+                    acoes.appendChild(botaoEditar);
+                    acoes.appendChild(botaoExcluir);
+
                     item.appendChild(texto);
-                    item.appendChild(botaoEditar);
+                    item.appendChild(acoes);
                     lista.appendChild(item);
                 }
 
                 console.log(pessoas);
                 mensagem.textContent = `${pessoas.length} pessoa(s) nesta consulta.`;
-                
+
                 return true; // Informa que a consulta terminou com sucesso.
             } catch (erro) {
                 console.error(erro);
