@@ -3,10 +3,11 @@ import psycopg
 
 from pathlib import Path
 from fastapi.responses import FileResponse
-from fastapi import FastAPI, HTTPException, Query
+from fastapi import FastAPI, HTTPException, Query, Header, Response, Depends
 from psycopg.rows import dict_row
 from pydantic import BaseModel, ConfigDict, Field
-from app.db import conectar
+from app.db import conectar 
+from app.auth import criar_sessao, exigir_sessao, verificar_credenciais
 
 app = FastAPI(title="Laboratório MCP")
 logger = logging.getLogger(__name__)
@@ -24,6 +25,12 @@ class PessoaEntrada(BaseModel):
     nome: str = Field(min_length=1, max_length=150)
     telefone: str = Field(min_length=1, max_length=30)
 
+class LoginEntrada(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    usuario: str = Field(min_length=1, max_length=150)
+    senha: str = Field(min_length=1, max_length=1024)
+
 #Pagina inicial do frontend
 @app.get("/", response_class=FileResponse)
 def pagina_inicial():
@@ -37,7 +44,55 @@ def pagina_inicial():
 def health():
     return {"status": "ok"}
 
-@app.get("/pessoas", response_model=list[Pessoa])
+@app.post("/login")
+def login(
+    dados: LoginEntrada,
+    response: Response,
+    x_login_request: str | None = Header(default=None),
+):
+    # Exige um cabeçalho próprio no pedido de login.
+    if x_login_request != "1":
+        raise HTTPException(
+            status_code=403,
+            detail="Requisição de login inválida.",
+        )
+
+    if not verificar_credenciais(dados.usuario, dados.senha):
+        raise HTTPException(
+            status_code=401,
+            detail="Usuário ou senha inválidos.",
+        )
+
+    try:
+        token, csrf_token = criar_sessao()
+    except psycopg.Error:
+        logger.error("Falha ao criar sessão no banco")
+        raise HTTPException(
+            status_code=503,
+            detail="Não foi possível iniciar a sessão.",
+        ) from None
+
+    response.set_cookie(
+        key="sessao",
+        value=token,
+        max_age=8 * 60 * 60,
+        httponly=True,
+        samesite="strict",
+        secure=False,  # Acesso atual por HTTP local via túnel SSH.
+        path="/",
+    )
+    response.headers["Cache-Control"] = "no-store"
+
+    return {
+        "mensagem": "Login realizado.",
+        "csrf_token": csrf_token,
+    }
+    
+@app.get(
+    "/pessoas",
+    response_model=list[Pessoa],
+    dependencies=[Depends(exigir_sessao)],
+)
 def listar_pessoas(
     limite: int = Query(default=20, ge=1, le=100),
     offset: int = Query(default=0, ge=0),
@@ -62,7 +117,11 @@ def listar_pessoas(
             detail="Não foi possível consultar as pessoas.",
         ) from None
 
-@app.get("/pessoas/{pessoa_id}", response_model=Pessoa)
+@app.get(
+    "/pessoas/{pessoa_id}",
+    response_model=Pessoa,
+    dependencies=[Depends(exigir_sessao)],
+)
 def consultar_pessoa(pessoa_id: int):
     if pessoa_id < 1:
         raise HTTPException(status_code=422, detail="O id deve ser positivo.")
@@ -93,7 +152,12 @@ def consultar_pessoa(pessoa_id: int):
 
 
 # Rota POST: cadastro de pessoas
-@app.post("/pessoas", response_model=Pessoa, status_code=201)
+@app.post(
+    "/pessoas",
+    response_model=Pessoa,
+    status_code=201,
+    dependencies=[Depends(exigir_sessao)],
+)
 def cadastrar_pessoa(dados: PessoaEntrada):
     try:
         with conectar() as conexao:
@@ -116,7 +180,11 @@ def cadastrar_pessoa(dados: PessoaEntrada):
         ) from None
 
 # Rota PUT: atualização de uma pessoa
-@app.put("/pessoas/{pessoa_id}", response_model=Pessoa)
+@app.put(
+    "/pessoas/{pessoa_id}",
+    response_model=Pessoa,
+    dependencies=[Depends(exigir_sessao)],
+)
 def atualizar_pessoa(pessoa_id: int, dados: PessoaEntrada):
     # Validação acrescentada: mantém a mesma regra da consulta por ID.
     if pessoa_id < 1:
@@ -155,7 +223,11 @@ def atualizar_pessoa(pessoa_id: int, dados: PessoaEntrada):
     return pessoa
         
 #Rota para exclusão de registro
-@app.delete("/pessoas/{pessoa_id}", response_model=Pessoa)
+@app.delete(
+    "/pessoas/{pessoa_id}",
+    response_model=Pessoa,
+    dependencies=[Depends(exigir_sessao)],
+)
 def excluir_registro(pessoa_id: int):
     #Validação de id
     if pessoa_id < 1:
