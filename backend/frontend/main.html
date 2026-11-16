@@ -13,36 +13,74 @@
 
 <body class="bg-light">
     <main class="container py-5">
-        <h1>Cadastro de pessoas</h1>
-        <p>Consulte e gerencie as pessoas cadastradas.</p>
-        <form id="form-pessoa" class="mb-4">
-            <div class="mb-3">
-                <label for="nome" class="form-label">Nome</label>
-                <input type="text" id="nome" name="nome" class="form-control" maxlength="150" required>
+        <section id="area-login">
+            <h1>Entrar</h1>
+            <p>Informe suas credenciais para acessar o cadastro.</p>
+
+            <form id="form-login" class="mb-4">
+                <div class="mb-3">
+                    <label for="usuario-login" class="form-label">
+                        Usuário
+                    </label>
+                    <input type="text" id="usuario-login" class="form-control" autocomplete="username" maxlength="150"
+                        required>
+                </div>
+
+                <div class="mb-3">
+                    <label for="senha-login" class="form-label">
+                        Senha
+                    </label>
+                    <input type="password" id="senha-login" class="form-control" autocomplete="current-password"
+                        maxlength="1024" required>
+                </div>
+
+                <button type="submit" class="btn btn-primary">
+                    Entrar
+                </button>
+            </form>
+        </section>
+
+        <p id="mensagem-login" role="status" class="text-secondary"></p>
+
+        <section id="area-pessoas" hidden>
+            <div class="d-flex justify-content-end mb-3">
+                <button type="button" id="sair" class="btn btn-outline-secondary">
+                    Sair
+                </button>
             </div>
 
-            <div class="mb-3">
-                <label for="telefone" class="form-label">Telefone</label>
-                <input type="tel" id="telefone" name="telefone" class="form-control" maxlength="30" required>
-            </div>
+            <h1>Cadastro de pessoas</h1>
+            <p>Consulte e gerencie as pessoas cadastradas.</p>
+            <form id="form-pessoa" class="mb-4">
+                <div class="mb-3">
+                    <label for="nome" class="form-label">Nome</label>
+                    <input type="text" id="nome" name="nome" class="form-control" maxlength="150" required>
+                </div>
 
-            <button type="submit" class="btn btn-success">
-                Cadastrar pessoa
+                <div class="mb-3">
+                    <label for="telefone" class="form-label">Telefone</label>
+                    <input type="tel" id="telefone" name="telefone" class="form-control" maxlength="30" required>
+                </div>
+
+                <button type="submit" class="btn btn-success">
+                    Cadastrar pessoa
+                </button>
+
+                <button type="button" id="cancelar-edicao" class="btn btn-outline-secondary" hidden>
+                    Cancelar Edição
+                </button>
+            </form>
+            <button type="button" id="carregar-pessoas" class="btn btn-primary">
+                Carregar pessoas
             </button>
 
-            <button type="button" id="cancelar-edicao" class="btn btn-outline-secondary" hidden>
-                Cancelar Edição
-            </button>
-        </form>
-        <button type="button" id="carregar-pessoas" class="btn btn-primary">
-            Carregar pessoas
-        </button>
+            <p id="mensagem" role="status" class="mt-3 text-secondary"></p>
 
-        <p id="mensagem" role="status" class="mt-3 text-secondary"></p>
-
-        <ul id="lista-pessoas" class="list-group"></ul>
+            <ul id="lista-pessoas" class="list-group"></ul>
+        </section>
     </main>
     <script>
+        const botaoSair = document.getElementById("sair");
         const botao = document.getElementById("carregar-pessoas");
         const mensagem = document.getElementById("mensagem");
         const lista = document.getElementById("lista-pessoas");
@@ -51,9 +89,18 @@
         const campoTelefone = document.getElementById("telefone");
         const botaoCadastrar = formulario.querySelector('button[type="submit"]');
         const botaoCancelar = document.getElementById("cancelar-edicao");
+        const areaLogin = document.getElementById("area-login");
+        const areaPessoas = document.getElementById("area-pessoas");
+        const formularioLogin = document.getElementById("form-login");
+        const campoUsuarioLogin = document.getElementById("usuario-login");
+        const campoSenhaLogin = document.getElementById("senha-login");
+        const mensagemLogin = document.getElementById("mensagem-login");
+        const botaoEntrar = formularioLogin.querySelector('button[type="submit"]');
 
+        let csrfToken = null;
         let pessoaEmEdicao = null;
 
+        //Função para carregarPessoas da tabela
         async function carregarPessoas() {
             mensagem.textContent = "Carregando pessoas...";
 
@@ -84,6 +131,7 @@
                     texto.textContent =
                         `${pessoa.id} - ${pessoa.nome} - ${pessoa.telefone}`;
 
+                    //Insere o botão de Editar    
                     const botaoEditar = document.createElement("button");
                     botaoEditar.type = "button";
                     botaoEditar.classList.add("btn", "btn-outline-primary", "btn-sm");
@@ -102,6 +150,7 @@
                         campoNome.focus();
                     });
 
+                    //Insere o botão de excluir registro
                     const botaoExcluir = document.createElement("button");
                     botaoExcluir.type = "button";
                     botaoExcluir.classList.add("btn", "btn-outline-danger", "btn-sm");
@@ -122,7 +171,10 @@
 
                         try {
                             const resposta = await fetch(`/pessoas/${pessoa.id}`, {
-                                method: "DELETE"
+                                method: "DELETE",
+                                headers: {
+                                    "X-CSRF-Token": csrfToken
+                                }
                             });
 
                             if (!resposta.ok) throw new Error(`Erro HTTP ${resposta.status}`);
@@ -177,6 +229,8 @@
         // Executa a função quando o botão recebe um clique.
         botao.addEventListener("click", carregarPessoas);
 
+
+        //Botão de limpar o formulario
         botaoCancelar.addEventListener("click", function () {
             formulario.reset();
             pessoaEmEdicao = null;
@@ -187,6 +241,8 @@
             campoNome.focus();
         });
 
+
+        //Envio do novo registro ou edição do registro
         formulario.addEventListener("submit", async function (evento) {
             //Impede o envio tradicional, que recarregaria a pagina.
             evento.preventDefault();
@@ -221,7 +277,8 @@
                 const resposta = await fetch(url, {
                     method: metodo,
                     headers: {
-                        "Content-type": "application/json"
+                        "Content-Type": "application/json",
+                        "X-CSRF-Token": csrfToken
                     },
                     body: JSON.stringify(dados)
                 });
@@ -256,6 +313,100 @@
             } finally {
                 botaoCadastrar.disabled = false;
                 botaoCancelar.disabled = false;
+            }
+        });
+
+        //Envia o login
+        formularioLogin.addEventListener("submit", async function (evento) {
+            evento.preventDefault();
+
+            botaoEntrar.disabled = true;
+            mensagemLogin.textContent = "Entrando...";
+
+            try {
+                const resposta = await fetch("/login", {
+                    method: "POST",
+                    headers: {
+                        "Content-Type": "application/json",
+                        "X-Login-Request": "1"
+                    },
+                    body: JSON.stringify({
+                        usuario: campoUsuarioLogin.value,
+                        senha: campoSenhaLogin.value
+                    })
+                });
+
+                if (!resposta.ok) {
+                    mensagemLogin.textContent = resposta.status === 401
+                        ? "Usuário ou senha inválidos."
+                        : "Não foi possível entrar. Tente novamente.";
+                    return;
+                }
+
+                const dados = await resposta.json();
+                csrfToken = dados.csrf_token;
+
+                formularioLogin.reset();
+                areaLogin.hidden = true;
+                areaPessoas.hidden = false;
+                mensagemLogin.textContent = "";
+
+                await carregarPessoas();
+
+            } catch (erro) {
+                console.error(erro);
+                mensagemLogin.textContent =
+                    "Não foi possível confirmar o login. Tente novamente.";
+            } finally {
+                campoSenhaLogin.value = "";
+                botaoEntrar.disabled = false;
+            }
+        });
+
+        botaoSair.addEventListener("click", async function () {
+            // Aguarda o término de um cadastro ou edição antes de sair.
+            if (botaoCadastrar.disabled) {
+                mensagem.textContent = "Aguarde a operação terminar antes de sair.";
+                return;
+            }
+
+            botaoSair.disabled = true;
+
+            try {
+                const resposta = await fetch("/logout", {
+                    method: "POST",
+                    headers: {
+                        "X-CSRF-Token": csrfToken
+                    }
+                });
+
+                // Se a sessão já expirou, também retorna à tela de login.
+                if (!resposta.ok && resposta.status !== 401) {
+                    throw new Error(`Erro HTTP ${resposta.status}`);
+                }
+
+                csrfToken = null;
+                pessoaEmEdicao = null;
+
+                formulario.reset();
+                formularioLogin.reset();
+                lista.replaceChildren();
+
+                botaoCadastrar.textContent = "Cadastrar pessoa";
+                botaoCancelar.hidden = true;
+                mensagem.textContent = "";
+
+                areaPessoas.hidden = true;
+                areaLogin.hidden = false;
+                mensagemLogin.textContent = "Você saiu. Entre novamente para acessar.";
+                campoUsuarioLogin.focus();
+
+            } catch (erro) {
+                console.error(erro);
+                mensagem.textContent =
+                    "Não foi possível confirmar a saída. Tente novamente.";
+            } finally {
+                botaoSair.disabled = false;
             }
         });
     </script>
