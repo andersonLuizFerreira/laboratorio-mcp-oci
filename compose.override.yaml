@@ -6,6 +6,7 @@ services:
       - "127.0.0.1:8000:8000"
     mem_limit: 192m
     environment:
+      AUTH_CREDENTIALS_FILE: /run/secrets/auth_credentials
       DB_HOST: db
       DB_PORT: "5432"
       DB_NAME: laboratorio
@@ -13,6 +14,7 @@ services:
       DB_PASSWORD_FILE: /run/secrets/app_password
     secrets:
       - app_password
+      - auth_credentials
     depends_on:
       db:
         condition: service_healthy
@@ -35,3 +37,5 @@ services:
 secrets:
   app_password:
     file: ./secrets/app_password
+  auth_credentials:
+    file: ./secrets/auth_credentials
