@@ -3,11 +3,16 @@ import psycopg
 
 from pathlib import Path
 from fastapi.responses import FileResponse
-from fastapi import FastAPI, HTTPException, Query, Header, Response, Depends
+from fastapi import FastAPI, HTTPException, Query, Header, Request, Response, Depends
 from psycopg.rows import dict_row
 from pydantic import BaseModel, ConfigDict, Field
 from app.db import conectar 
-from app.auth import criar_sessao, exigir_sessao, verificar_credenciais
+from app.auth import (
+    criar_sessao,
+    encerrar_sessao,
+    exigir_sessao,
+    verificar_credenciais,
+)
 
 app = FastAPI(title="Laboratório MCP")
 logger = logging.getLogger(__name__)
@@ -87,7 +92,47 @@ def login(
         "mensagem": "Login realizado.",
         "csrf_token": csrf_token,
     }
-    
+
+@app.get("/sessao")
+def sessao_atual(
+    response: Response,
+    csrf_token: str = Depends(exigir_sessao),
+):
+    response.headers["Cache-Control"] = "no-store"
+
+    return {
+        "autenticado": True,
+        "csrf_token": csrf_token,
+    }
+
+@app.post(
+    "/logout",
+    dependencies=[Depends(exigir_sessao)],
+)
+def logout(request: Request, response: Response):
+    # A dependência já verificou a sessão e o token CSRF.
+    token = request.cookies["sessao"]
+
+    try:
+        encerrar_sessao(token)
+    except psycopg.Error:
+        logger.error("Falha ao encerrar sessão no banco")
+        raise HTTPException(
+            status_code=503,
+            detail="Não foi possível encerrar a sessão.",
+        ) from None
+
+    response.delete_cookie(
+        key="sessao",
+        path="/",
+        httponly=True,
+        samesite="strict",
+        secure=False,
+    )
+    response.headers["Cache-Control"] = "no-store"
+
+    return {"mensagem": "Logout realizado."}
+   
 @app.get(
     "/pessoas",
     response_model=list[Pessoa],
