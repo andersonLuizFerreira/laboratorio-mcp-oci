@@ -4,6 +4,7 @@ import psycopg
 from pathlib import Path
 from fastapi.responses import FileResponse
 from fastapi import FastAPI, HTTPException, Query, Header, Request, Response, Depends
+from fastapi.staticfiles import StaticFiles
 from psycopg.rows import dict_row
 from pydantic import BaseModel, ConfigDict, Field
 from app.db import conectar 
@@ -12,11 +13,18 @@ from app.auth import (
     encerrar_sessao,
     exigir_sessao,
     verificar_credenciais,
+    limitar_tentativas_login,
 )
+
 
 app = FastAPI(title="Laboratório MCP")
 logger = logging.getLogger(__name__)
 FRONTEND_DIR = Path(__file__).resolve().parent.parent / "frontend"
+app.mount(
+    "/static",
+    StaticFiles(directory=FRONTEND_DIR),
+    name="static",
+)
 
 # Modelos de dados: entrada e resposta da API
 class Pessoa(BaseModel):
@@ -61,6 +69,10 @@ def login(
             status_code=403,
             detail="Requisição de login inválida.",
         )
+    
+    limitar_tentativas_login()
+   
+    
 
     if not verificar_credenciais(dados.usuario, dados.senha):
         raise HTTPException(

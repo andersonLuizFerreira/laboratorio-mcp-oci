@@ -4,12 +4,17 @@ import secrets
 import hashlib
 import logging
 import psycopg
+import math
+import time
 
 from datetime import datetime, timedelta, timezone
 from app.db import conectar
 from pathlib import Path
 from pwdlib import PasswordHash
 from fastapi import HTTPException, Request
+from collections import deque
+from threading import Lock
+
 
 logger = logging.getLogger(__name__)
 
@@ -22,6 +27,11 @@ SENHA_HASH = credenciais["senha_hash"]
 
 verificador = PasswordHash.recommended()
 
+MAX_TENTATIVAS = 5
+JANELA_SEGUNDOS = 60
+
+tentativas_login = deque()
+trava_login = Lock()
 
 def verificar_credenciais(usuario: str, senha: str) -> bool:
     # Verifica a senha mesmo quando o usuário informado está incorreto.
@@ -129,3 +139,31 @@ def exigir_sessao(request: Request) -> str:
             )
 
     return csrf_esperado
+
+def limitar_tentativas_login() -> None:
+    agora = time.monotonic()
+
+    with trava_login:
+        # Remove as tentativas que já saíram da janela de um minuto.
+        while (
+            tentativas_login
+            and agora - tentativas_login[0] >= JANELA_SEGUNDOS
+        ):
+            tentativas_login.popleft()
+
+        if len(tentativas_login) >= MAX_TENTATIVAS:
+            espera = max(
+                1,
+                math.ceil(
+                    JANELA_SEGUNDOS - (agora - tentativas_login[0])
+                ),
+            )
+
+            raise HTTPException(
+                status_code=429,
+                detail="Muitas tentativas de login. Aguarde e tente novamente.",
+                headers={"Retry-After": str(espera)},
+            )
+
+        # Reserva a tentativa antes de conferir a senha.
+        tentativas_login.append(agora)
