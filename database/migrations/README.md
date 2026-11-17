@@ -26,3 +26,15 @@ sudo docker compose exec -T db psql \
 
 Esse procedimento é manual. O Docker Compose não aplica
 automaticamente os arquivos desta pasta.
+
+## 002_criar_pessoas.sql
+
+Registra a estrutura da tabela pessoas, criada manualmente
+antes da adoção dos arquivos de migração.
+
+No ambiente atual, a tabela já existe. Não executar novamente.
+
+Inclui as permissões de CRUD na tabela e USAGE na sequência
+public.pessoas_id_seq para o usuário app_laboratorio.
+
+Pré-requisito: o usuário app_laboratorio deve existir..
