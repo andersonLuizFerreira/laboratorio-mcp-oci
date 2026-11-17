@@ -13,70 +13,111 @@
 
 <body class="bg-light">
     <main class="container py-5">
-        <section id="area-login">
-            <h1>Entrar</h1>
-            <p>Informe suas credenciais para acessar o cadastro.</p>
+        <section id="area-login" class="mx-auto" style="max-width: 420px;">
+            <div class="card border-0 shadow-sm rounded-4">
+                <div class="card-body p-4 p-sm-5">
+                    <div class="text-center mb-4">
+                        <p class="text-primary fw-semibold mb-2">
+                            Laboratório MCP
+                        </p>
+                        <h1 class="h3 mb-2">Entrar</h1>
+                        <p class="text-secondary small mb-0">
+                            Acesse para gerenciar as pessoas cadastradas.
+                        </p>
+                    </div>
 
-            <form id="form-login" class="mb-4">
-                <div class="mb-3">
-                    <label for="usuario-login" class="form-label">
-                        Usuário
-                    </label>
-                    <input type="text" id="usuario-login" class="form-control" autocomplete="username" maxlength="150"
-                        required>
+                    <form id="form-login">
+                        <div class="mb-3">
+                            <label for="usuario-login" class="form-label">
+                                Usuário
+                            </label>
+                            <input type="text" id="usuario-login" class="form-control" autocomplete="username"
+                                maxlength="150" required>
+                        </div>
+
+                        <div class="mb-4">
+                            <label for="senha-login" class="form-label">
+                                Senha
+                            </label>
+                            <input type="password" id="senha-login" class="form-control" autocomplete="current-password"
+                                maxlength="1024" required>
+                        </div>
+
+                        <button type="submit" class="btn btn-primary w-100">
+                            Entrar
+                        </button>
+                    </form>
                 </div>
-
-                <div class="mb-3">
-                    <label for="senha-login" class="form-label">
-                        Senha
-                    </label>
-                    <input type="password" id="senha-login" class="form-control" autocomplete="current-password"
-                        maxlength="1024" required>
-                </div>
-
-                <button type="submit" class="btn btn-primary">
-                    Entrar
-                </button>
-            </form>
+            </div>
         </section>
-
+        <p id="mensagem-login" role="status" class="text-secondary text-center small mt-3 mx-auto"
+            style="max-width: 420px;"></p>
         <p id="mensagem-login" role="status" class="text-secondary"></p>
 
-        <section id="area-pessoas" hidden>
-            <div class="d-flex justify-content-end mb-3">
-                <button type="button" id="sair" class="btn btn-outline-secondary">
-                    Sair
-                </button>
+        <section id="area-pessoas" class="mx-auto" style="max-width: 960px;" hidden>
+            <div class="card border-0 shadow-sm rounded-4">
+                <div class="card-body p-4 p-md-5">
+
+                    <header class="d-flex justify-content-between align-items-start gap-3 mb-4">
+                        <div>
+                            <p class="text-primary fw-semibold mb-2">
+                                Laboratório MCP
+                            </p>
+                            <h1 class="h3 mb-2">Cadastro de pessoas</h1>
+                            <p class="text-secondary mb-0">
+                                Consulte e gerencie as pessoas cadastradas.
+                            </p>
+                        </div>
+
+                        <button type="button" id="sair" class="btn btn-outline-secondary flex-shrink-0">
+                            Sair
+                        </button>
+                    </header>
+
+                    <form id="form-pessoa" class="mb-4">
+                        <div class="row g-3 mb-3">
+                            <div class="col-md-6">
+                                <label for="nome" class="form-label">
+                                    Nome
+                                </label>
+                                <input type="text" id="nome" name="nome" class="form-control" maxlength="150" required>
+                            </div>
+
+                            <div class="col-md-6">
+                                <label for="telefone" class="form-label">
+                                    Telefone
+                                </label>
+                                <input type="tel" id="telefone" name="telefone" class="form-control" maxlength="30"
+                                    required>
+                            </div>
+                        </div>
+
+                        <div class="d-flex flex-wrap gap-2">
+                            <button type="submit" class="btn btn-success">
+                                Cadastrar pessoa
+                            </button>
+
+                            <button type="button" id="cancelar-edicao" class="btn btn-outline-secondary" hidden>
+                                Cancelar edição
+                            </button>
+                        </div>
+                    </form>
+
+                    <hr class="my-4">
+
+                    <div class="d-flex flex-wrap justify-content-between align-items-center gap-3">
+                        <h2 class="h5 mb-0">Pessoas cadastradas</h2>
+
+                        <button type="button" id="carregar-pessoas" class="btn btn-outline-primary">
+                            Carregar pessoas
+                        </button>
+                    </div>
+
+                    <p id="mensagem" role="status" class="mt-3 text-secondary small"></p>
+
+                    <ul id="lista-pessoas" class="list-group"></ul>
+                </div>
             </div>
-
-            <h1>Cadastro de pessoas</h1>
-            <p>Consulte e gerencie as pessoas cadastradas.</p>
-            <form id="form-pessoa" class="mb-4">
-                <div class="mb-3">
-                    <label for="nome" class="form-label">Nome</label>
-                    <input type="text" id="nome" name="nome" class="form-control" maxlength="150" required>
-                </div>
-
-                <div class="mb-3">
-                    <label for="telefone" class="form-label">Telefone</label>
-                    <input type="tel" id="telefone" name="telefone" class="form-control" maxlength="30" required>
-                </div>
-
-                <button type="submit" class="btn btn-success">
-                    Cadastrar pessoa
-                </button>
-
-                <button type="button" id="cancelar-edicao" class="btn btn-outline-secondary" hidden>
-                    Cancelar Edição
-                </button>
-            </form>
-            <button type="button" id="carregar-pessoas" class="btn btn-primary">
-                Carregar pessoas
-            </button>
-
-            <p id="mensagem" role="status" class="mt-3 text-secondary"></p>
-
-            <ul id="lista-pessoas" class="list-group"></ul>
         </section>
     </main>
     <script src="/static/main.js"></script>
