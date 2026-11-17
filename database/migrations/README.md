@@ -3,38 +3,42 @@
 Os arquivos SQL registram alterações na estrutura do banco.
 Devem ser aplicados em ordem, uma única vez por banco.
 
-## 001_criar_sessoes.sql
+A execução é manual. O Docker Compose não aplica automaticamente
+os arquivos desta pasta.
 
-Pré-requisitos:
+No ambiente atual, as duas tabelas já existem.
+Não executar novamente essas migrações nesse banco.
+
+## Pré-requisitos para outra instalação
+
 - Banco laboratorio existente.
 - Usuário app_laboratorio existente.
+- Executar os comandos na raiz do projeto.
 
-No ambiente atual, essa alteração já foi executada manualmente.
-O arquivo foi criado depois para registrar a estrutura no Git.
-Não executar novamente nesse banco.
+A criação do usuário e suas permissões no banco e no schema
+ainda precisam ser documentadas para reproduzir a instalação completa.
 
-Em uma instalação na qual a tabela sessoes ainda não existe,
-execute na raiz do projeto:
+## 001_criar_sessoes.sql
+
+Registra a tabela de sessões e suas permissões.
+Essa alteração já foi executada manualmente no ambiente atual.
+
+Em outro banco onde a tabela ainda não existe:
 
 ```bash
-sudo docker compose exec -T db psql \
-  -U postgres \
-  -d laboratorio \
-  -v ON_ERROR_STOP=1 \
-  < database/migrations/001_criar_sessoes.sql
+sudo docker compose exec -T db psql -U postgres -d laboratorio -v ON_ERROR_STOP=1 < database/migrations/001_criar_sessoes.sql
 ```
-
-Esse procedimento é manual. O Docker Compose não aplica
-automaticamente os arquivos desta pasta.
 
 ## 002_criar_pessoas.sql
 
-Registra a estrutura da tabela pessoas, criada manualmente
-antes da adoção dos arquivos de migração.
+Registra a estrutura da tabela pessoas, suas restrições,
+permissões de CRUD e USAGE na sequência public.pessoas_id_seq.
 
-No ambiente atual, a tabela já existe. Não executar novamente.
+A tabela foi criada manualmente antes da adoção das migrações.
+A numeração representa a ordem de registro dos arquivos.
 
-Inclui as permissões de CRUD na tabela e USAGE na sequência
-public.pessoas_id_seq para o usuário app_laboratorio.
+Em outro banco onde a tabela ainda não existe:
 
-Pré-requisito: o usuário app_laboratorio deve existir..
+```bash
+sudo docker compose exec -T db psql -U postgres -d laboratorio -v ON_ERROR_STOP=1 < database/migrations/002_criar_pessoas.sql
+```
