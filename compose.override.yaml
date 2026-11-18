@@ -33,9 +33,32 @@ services:
       options:
         max-size: "5m"
         max-file: "2"
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    mem_limit: 128m
+    ports:
+      - "0.0.0.0:80:80"
+      - "0.0.0.0:443:443"
+    volumes:
+      - ./caddy:/etc/caddy:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      api:
+        condition: service_healthy
+    logging:
+      driver: json-file
+      options:
+        max-size: "5m"
+        max-file: "2"
 
 secrets:
   app_password:
     file: ./secrets/app_password
   auth_credentials:
     file: ./secrets/auth_credentials
+
+volumes:
+  caddy_data:
+  caddy_config:

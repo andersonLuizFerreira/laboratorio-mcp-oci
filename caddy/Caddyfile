@@ -1,0 +1,3 @@
+laborat-anderson.ddns.net {
+    reverse_proxy api:8000
+}

@@ -88,14 +88,13 @@ def login(
             status_code=503,
             detail="Não foi possível iniciar a sessão.",
         ) from None
-
     response.set_cookie(
         key="sessao",
         value=token,
         max_age=8 * 60 * 60,
         httponly=True,
         samesite="strict",
-        secure=False,  # Acesso atual por HTTP local via túnel SSH.
+        secure=True,  # Cookie enviado somente por HTTPS.
         path="/",
     )
     response.headers["Cache-Control"] = "no-store"
@@ -139,7 +138,7 @@ def logout(request: Request, response: Response):
         path="/",
         httponly=True,
         samesite="strict",
-        secure=False,
+        secure=True, # Cookie enviado somente por HTTPS.
     )
     response.headers["Cache-Control"] = "no-store"
 
