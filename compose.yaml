@@ -1,39 +1,5 @@
 services:
-  db:
-    image: postgres:17-bookworm
+  mcp:
+    build: ./mcp_server
     restart: unless-stopped
-    ports:
-      - "127.0.0.1:5432:5432"
-    environment:
-      POSTGRES_DB: laboratorio
-      POSTGRES_USER: postgres
-      POSTGRES_PASSWORD_FILE: /run/secrets/postgres_password
-    secrets:
-      - postgres_password
-    volumes:
-      - postgres_data:/var/lib/postgresql/data
-    mem_limit: 256m
-    command:
-      - postgres
-      - -c
-      - shared_buffers=64MB
-      - -c
-      - max_connections=20
-    healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U postgres -d laboratorio"]
-      interval: 10s
-      timeout: 5s
-      retries: 5
-      start_period: 30s
-    logging:
-      driver: json-file
-      options:
-        max-size: "5m"
-        max-file: "2"
-
-secrets:
-  postgres_password:
-    file: ./secrets/postgres_password
-
-volumes:
-  postgres_data:
+    mem_limit: 128m

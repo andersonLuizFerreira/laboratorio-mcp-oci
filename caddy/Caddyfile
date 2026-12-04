@@ -1,3 +1,6 @@
 laborat-anderson.ddns.net {
+    @mcp_interno path /internal/mcp /internal/mcp/*
+    respond @mcp_interno "Not Found" 404
+
     reverse_proxy api:8000
 }
