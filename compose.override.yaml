@@ -12,6 +12,7 @@ services:
     secrets:
       - app_password
       - auth_credentials
+      - mcp_api_token
     healthcheck:
       test:
         - CMD
@@ -47,6 +48,9 @@ services:
       options:
         max-size: "5m"
         max-file: "2"
+  mcp:
+    secrets:
+      - mcp_api_token
 
 secrets:
   auth_credentials:
