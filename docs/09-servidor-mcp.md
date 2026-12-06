@@ -9,7 +9,8 @@ Esta documentação descreve o código versionado no repositório. Ela não afir
 ## Componentes envolvidos
 
 - `mcp_server/server.py`: inicialização do servidor MCP e definição das ferramentas.
-- `mcp_server/requirements.txt`: dependência Python `mcp==2.3.0`.
+- `mcp_server/oauth_resource.py`: validação de access tokens Auth0 na entrada HTTP.
+- `mcp_server/requirements.txt`: dependências Python `mcp==2.3.0` e `PyJWT[crypto]==2.15.1`.
 - `mcp_server/Dockerfile`: imagem e comando de inicialização do serviço.
 - `backend/app/main.py`: endpoint interno `GET /mcp/pessoas`, protegido por token.
 - `compose.yaml` e `compose.override.yaml`: definição do container MCP e montagem do segredo.
@@ -75,12 +76,12 @@ O usuário da aplicação acessa o banco por meio da função `conectar()` e das
 
 O código inicia o servidor com:
 - transporte `streamable-http`;
-- endereço de escuta `0.0.0.0`;
+- endereço de escuta `127.0.0.1` na execução direta e `0.0.0.0` dentro da imagem Docker;
 - porta interna `8001`;
 - `stateless_http=True`;
 - `json_response=True`.
 
-O Dockerfile utiliza Python 3.12 slim, instala as dependências, copia `server.py` e executa o processo como usuário não privilegiado `10001:10001`.
+O Dockerfile utiliza Python 3.12 slim e executa o processo como usuário não privilegiado `10001:10001`. O servidor exige configuração OAuth na inicialização. Consulte o [guia do Resource Server](14-oauth-resource-server.md) para preparar o ambiente local.
 
 ## Rede e estado de exposição observado no Compose
 
@@ -107,6 +108,6 @@ Não reutilize credenciais da VM original. Crie um token novo para cada instala�
 
 ## Testes e evidências
 
-O código-fonte comprova a definição das ferramentas, da rota interna protegida e da configuração de transporte. Este repositório ainda não contém logs, testes automatizados ou evidência suficiente para afirmar que um cliente MCP externo concluiu uma sessão e executou as ferramentas com sucesso.
+Os testes automatizados usam o cliente Streamable HTTP do SDK contra a aplicação ASGI em memória. Eles cobrem as duas ferramentas, os metadados OAuth e os desafios de autenticação. A verificação com um cliente MCP externo continua pendente.
 
 Registre resultados de testes futuros nesta documentação, incluindo versão do cliente, configuração de conexão sem segredos, ferramenta executada e resultado observado.

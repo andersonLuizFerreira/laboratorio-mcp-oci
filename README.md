@@ -47,6 +47,7 @@ A configuração exata de portas, domínios, variáveis de ambiente e serviços 
 - [Segurança e publicação](docs/07-seguranca.md)
 - [Encerramento do laboratório](docs/08-encerramento.md)
 - [Servidor MCP e integração com a API](docs/09-servidor-mcp.md)
+- [Resource Server MCP com Auth0: configuração, testes e rollback](docs/14-oauth-resource-server.md)
 - [Implementação dos arquivos da aplicação](docs/10-implementacao-dos-arquivos.md)
 - [Diagramas técnicos](docs/11-diagramas-tecnicos.md)
 - [Guia de reprodução](docs/12-guia-de-reproducao.md)

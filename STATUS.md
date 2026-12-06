@@ -264,7 +264,7 @@ Referências: [RFC 8707, seção 2.2](https://www.rfc-editor.org/rfc/rfc8707.htm
 
 Anderson aprovou o Auth0 como provedor de autorização para o laboratório e autorizou avançar com a implementação local. O Supabase permanece como PostgreSQL, sem alteração de sua autenticação. A publicação externa continua condicionada aos testes, revisão de segurança e confirmação de que as funcionalidades necessárias permanecem no plano gratuito após o trial. A troca divergente observada na PoC não ampliou audiência, mas não comprova conformidade integral com RFC 8707; registrar essa ressalva e consultar o provedor antes da exposição externa. Não contratar plano pago.
 
-### Próxima tarefa ativa — Codex: implementar Resource Server MCP local
+### Tarefa concluída — Codex: implementar Resource Server MCP local
 
 1. Sincronizar feature/oauth-mcp, conferir árvore limpa, ler AGENTS.md e STATUS.md, inspecionar código, configuração efetiva e interfaces reais do SDK instalado. Preservar main.
 2. Implementar módulo de validação JWT/JWKS usando biblioteca consolidada, com dependência fixada e revisada. Configurar issuer HTTPS confiável, JWKS fixo do tenant aprovado, audiência canônica MCP, lista explícita de client IDs autorizados e escopo mcp:read por configuração externa. Validar RS256 (lista fixa de algoritmos), assinatura, iss, aud, exp, nbf quando presente, sub e identidade do cliente conforme claims documentados pelo Auth0; rejeitar tokens opacos, claims malformados, algoritmos indevidos, clientes não autorizados e chaves desconhecidas. Não confiar em URLs de chaves fornecidas pelo token. Validar audiência por presença do identificador exato na lista de aud (UserInfo adicional observado na PoC é permitido), nunca por prefixo. Não transformar um claim não verificado em recurso autorizado. Aplicar timeout, cache e atualização limitada de JWKS, falhando de modo fechado quando não houver chave válida. Não registrar tokens.
@@ -276,10 +276,19 @@ Anderson aprovou o Auth0 como provedor de autorização para o laboratório e au
 
 Critério de aceitação: testes locais positivos e negativos demonstram isolamento de audiência/cliente/escopo e autenticação obrigatória; configuração segura e documentação reproduzível; nenhum impacto no ambiente ativo. Não declarar integração ChatGPT concluída até teste real posterior.
 
+### Entrega do Resource Server local — Codex (06/12/2026)
+
+- Branch `feature/oauth-mcp`, a partir de `cf1f97b`. `mcp_server/oauth_resource.py` valida JWT RS256 com PyJWT 2.15.1 e JWKS derivado do emissor HTTPS configurado. O verificador exige cliente explicitamente autorizado e audiência canônica exata, inclusive em listas. A configuração incompleta impede a inicialização. A busca de chaves tem timeout de três segundos, cache de cinco minutos e intervalo mínimo de 15 segundos entre tentativas.
+- `mcp_server/server.py` integra as interfaces instaladas de `TokenVerifier` e `AuthSettings` com validação explícita do recurso e escopo `mcp:read`. `mcp_server/requirements.txt` fixa a nova dependência e `mcp_server/Dockerfile` inclui o módulo. As ferramentas e o uso de `X-MCP-Token` foram preservados.
+- `mcp_server/tests/test_oauth_resource.py` passou nos oito testes em Python 3.13 com o SDK MCP 2.3.0, usando ASGI em memória, JWKS fictício e API simulada. A suíte cobre JWTs positivos e negativos, rotatividade e indisponibilidade de chaves, metadados RFC 9728, 401/403, bloqueio antes das ferramentas e chamadas autenticadas às duas ferramentas via Streamable HTTP. A compilação Python e `pip check` passaram.
+- `mcp_server/.env.example` e `compose.oauth.example.yaml` documentam configuração fictícia. O Compose 5.6.1 validou a mesclagem do arquivo base com o exemplo por `config --quiet`. Nenhum container foi iniciado localmente. A inspeção via SSH foi somente leitura e confirmou o MCP ativo sem porta publicada e a API saudável.
+- `README.md`, `docs/09-servidor-mcp.md` e [docs/14-oauth-resource-server.md](docs/14-oauth-resource-server.md) registram configuração, implantação interna futura, rollback da imagem e procedimento separado para ajustar o grupo e o modo do token interno. Nenhuma dessas mudanças foi aplicada à VM.
+- Pendências para implantação externa: revisar proxy e hosts/origens, verificar o Auth0 Free pós-trial, esclarecer o parâmetro divergente na troca, validar a aplicação web real e testar o callback e o conector ChatGPT. Referências oficiais estão no guia de implantação.
+
 ## Riscos e pendências técnicas
 
 - O token interno MCP está em arquivo com modo 0644, segundo o diagnóstico. Avaliar proprietário, grupo, UID/GID dos containers e montagem de secrets antes de restringir permissões; não aplicar chmod 0600 ou 0640 cegamente.
-- O acesso externo ao servidor MCP e a autenticação OAuth ainda não foram implementados nem testados.
+- A autenticação OAuth foi implementada e testada em ambiente isolado. A implantação e o acesso externo seguem pendentes.
 - A regra Caddy que bloqueia /internal/mcp não deve ser removida indiscriminadamente. Projetar uma rota externa específica para o servidor MCP e revisar a exposição da rota interna FastAPI /mcp/pessoas, que tem proteção própria por token.
 - O Compose local não versionado contém parte da configuração efetiva; preservar suas funções e nunca publicar valores de credenciais.
 - Não afirmar ausência absoluta de segredos ou segurança integral com base na auditoria anterior, que foi limitada.
@@ -293,11 +302,11 @@ Critério de aceitação: testes locais positivos e negativos demonstram isolame
 - [x] Estudar viabilidade do Supabase Auth com referências oficiais e interfaces reais do SDK MCP 2.3.0.
 - [x] Comparar alternativas e obter aprovação de Anderson para a arquitetura (Auth0 aprovado para implementação local; exposição externa condicionada).
 - [ ] Projetar e implementar Authorization Code com PKCE S256, descoberta OAuth, identificação/registro de cliente conforme requisitos aplicáveis e validação dos tokens.
-- [ ] Verificar emissor, audiência/recurso, expiração e escopos.
+- [x] Verificar emissor, audiência/recurso, expiração e escopos com tokens e JWKS fictícios.
 - [ ] Corrigir permissões do segredo interno de forma compatível com os processos.
 - [ ] Configurar rota HTTPS externa específica no Caddy, sem publicar diretamente a porta 8001.
 - [ ] Validar sintaxe, dependências, testes locais, autenticação web e comunicação MCP → API.
-- [ ] Testar rejeição de acesso sem token, token inválido, expirado e escopo insuficiente.
+- [x] Testar rejeição de acesso sem token, token inválido, expirado e escopo insuficiente em ambiente isolado.
 - [ ] Testar cliente MCP compatível, por exemplo MCP Inspector.
 - [ ] Configurar e testar conector ChatGPT autenticado, com dados fictícios.
 - [ ] Atualizar documentação e registrar evidências sanitizadas.
@@ -332,6 +341,7 @@ Resultado: estudo concluído e documentado acima, sem alterações funcionais ou
 | 06/12/2026 | Codex | PoC Auth0 isolada: sete cenários e dois testes de refresh, com vínculo de audiência no fluxo principal e ressalva na troca divergente |
 
 | 06/12/2026 | ChatGPT | Aprovação de Auth0 e especificação da implementação local do Resource Server |
+| 06/12/2026 | Codex | Resource Server Auth0 local, oito testes isolados e guia de implantação e rollback |
 
 ## Como atualizar este arquivo
 
