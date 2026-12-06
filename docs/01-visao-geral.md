@@ -30,7 +30,7 @@ O foco foi aprender a administrar a infraestrutura e entender a relação entre 
 
 ## Fora do escopo concluído
 
-O servidor MCP com transporte Streamable HTTP foi estudado como próximo passo, mas não deve ser descrito como funcional ou implantado sem que o código e os testes correspondentes sejam recuperados e verificados.
+O repositório contém uma implementação Python de servidor MCP com transporte Streamable HTTP, com as ferramentas `verificar_api` e `listar_pessoas`. A ferramenta de consulta utiliza uma rota FastAPI protegida por token. A configuração Compose versionada não publica a porta MCP para clientes externos; por isso, a implementação do código não deve ser confundida com comprovação de conexão externa ou teste integrado bem-sucedido. Consulte [Servidor MCP](09-servidor-mcp.md).
 
 ## Natureza do repositório
 
