@@ -1,6 +1,33 @@
-secrets/
+# Secrets and environment
 .env
-compose.yaml.bak-*
+.env.*
+!.env.example
+secrets/
+
+# Private keys and certificates
+*.pem
+*.key
+*.p12
+*.pfx
+id_rsa
+id_ed25519
+.ssh/
+
+# Python
 __pycache__/
 *.py[cod]
 .venv/
+venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Node
+node_modules/
+npm-debug.log*
+
+# Database and local backups
+*.dump
+*.sql.gz
+compose.yaml.bak-*
+
