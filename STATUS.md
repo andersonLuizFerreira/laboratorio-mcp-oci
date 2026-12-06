@@ -192,6 +192,24 @@ Anderson aprovou a realização de um protótipo controlado com Supabase Auth pa
 ### Próxima tarefa — Codex
 
 Preparar e executar a prova de conceito controlada de Supabase Auth, começando por confirmar o projeto/ambiente de teste e os passos de habilitação. Antes de qualquer alteração no painel ou no projeto Supabase, apresentar a Anderson a lista exata de mudanças necessárias, impacto e possibilidade de reversão. Não ativar o OAuth Server, criar cliente, hook ou usuário sem essa confirmação específica. Depois da autorização e execução, registrar no STATUS.md os endpoints efetivamente observados, comportamento de `resource`, claims relevantes (sem valores secretos), testes, limitações e conclusão. Não expor tokens ou credenciais.
+## Resultado da PoC Supabase Auth — Codex (06/12/2026)
+
+**Incompatível com o requisito de audiência vinculada ao recurso MCP, na configuração nativa testada.** A rodada foi executada em projeto Supabase Free isolado, com conta fictícia, cliente público pré-registrado, Authorization Code com PKCE S256, escopo `openid`, DCR desativado e sem Custom Access Token Hook. A VM e o servidor MCP ficaram fora da execução.
+
+A descoberta em `/.well-known/oauth-authorization-server/auth/v1` retornou HTTP 200, anunciou S256 e não anunciou endpoint de DCR. O JWKS em `/auth/v1/.well-known/jwks.json` retornou HTTP 200. O cliente local confirmou o estado do callback antes da troca do código.
+
+| `resource` em `/auth/v1/oauth/authorize` | `resource` em `/auth/v1/oauth/token` | Autorização → token | Audiência emitida |
+|---|---|---|---|
+| URL canônica do MCP | Mesma URL canônica | HTTP 302 → 200 | `authenticated` |
+| Ausente | Ausente | HTTP 302 → 200 | `authenticated` |
+| URL canônica do MCP | Outro recurso HTTPS | HTTP 302 → 200 | `authenticated` |
+
+Em cada caso, a assinatura foi verificada pelo JWKS. O emissor e `client_id` corresponderam aos valores esperados, o token estava dentro da validade e `sub` estava presente. O campo `resource` não apareceu nos detalhes retornados pela API de consentimento. A rodada não determinou se ele foi armazenado internamente. O valor divergente na troca não foi rejeitado. Tokens, códigos, senhas e identificadores da conta foram omitidos do registro.
+
+A conclusão vale para o fluxo de código de autorização do projeto hospedado, sem hook. Fluxos de refresh, hooks e a integração real com o ChatGPT ficaram fora desta rodada. Um hook de audiência fixa não demonstraria, por si só, que o provedor respeita o recurso solicitado. Para a próxima fase, comparar provedores com vínculo comprovado ao recurso antes de aprovar a integração externa.
+
+Referências: [RFC 8707](https://www.rfc-editor.org/rfc/rfc8707), [autenticação MCP na OpenAI](https://developers.openai.com/plugins/build/auth), [fluxos OAuth do Supabase](https://supabase.com/docs/guides/auth/oauth-server/oauth-flows) e [issue Supabase Auth #2610](https://github.com/supabase/auth/issues/2610).
+
 ## Riscos e pendências técnicas
 
 - O token interno MCP está em arquivo com modo 0644, segundo o diagnóstico. Avaliar proprietário, grupo, UID/GID dos containers e montagem de secrets antes de restringir permissões; não aplicar chmod 0600 ou 0640 cegamente.
@@ -242,6 +260,7 @@ Resultado: estudo concluído e documentado acima, sem alterações funcionais ou
 | 06/12/2026 | ChatGPT | AGENTS.md publicado em main e feature/oauth-mcp |
 | 06/12/2026 | Codex (relato recebido) | Diagnóstico Git, Docker, API, MCP e Caddy; risco de permissão 0644 |
 | 06/12/2026 | ChatGPT | Criação de STATUS.md na feature, consolidação do diagnóstico e próximo estudo |
+| 06/12/2026 | Codex | PoC sem hook no Supabase isolado: três fluxos PKCE, audiência genérica e troca divergente aceita |
 | 06/12/2026 | Codex | Estudo documental de viabilidade OAuth, inspeção das interfaces reais do SDK 2.3.0 e das permissões do token; recomendação condicional de protótipo com Supabase Auth, sem mudanças funcionais |
 
 ## Como atualizar este arquivo
