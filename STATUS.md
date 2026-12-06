@@ -210,6 +210,23 @@ A conclusão vale para o fluxo de código de autorização do projeto hospedado,
 
 Referências: [RFC 8707](https://www.rfc-editor.org/rfc/rfc8707), [autenticação MCP na OpenAI](https://developers.openai.com/plugins/build/auth), [fluxos OAuth do Supabase](https://supabase.com/docs/guides/auth/oauth-server/oauth-flows) e [issue Supabase Auth #2610](https://github.com/supabase/auth/issues/2610).
 
+
+## Decisão de Anderson — protótipo Auth0 aprovado (06/12/2026)
+
+A PoC nativa do Supabase Auth sem hook foi reprovada quanto à vinculação de audiência ao recurso. Preservar Supabase como PostgreSQL; não alterar autenticação web, API, MCP, Caddy ou containers. Anderson aprovou investigar e testar Auth0 como próximo provedor, com prioridade absoluta ao plano gratuito. A aprovação não equivale à autorização de implantação definitiva ou contratação paga.
+
+### Próxima tarefa ativa — Codex: PoC Auth0 isolada
+
+1. Confirmar na documentação oficial atual do Auth0 e da OpenAI a disponibilidade no plano gratuito de Resource Parameter Compatibility Profile (RFC 8707), API personalizada, PKCE S256, JWKS, escopos e registro estático de cliente; identificar limitações de tenant, funcionalidades beta e custos. Registrar links e data. Se algum recurso indispensável exigir pagamento, interromper e reportar.
+2. Usar tenant de teste isolado, cliente público de teste pré-registrado, redirect URI loopback controlada e conta fictícia. Antes de criar recursos externos ou habilitar configurações, apresentar as mudanças necessárias ao responsável; não habilitar DCR público nem contratar serviços.
+3. Configurar API de teste com identificador correspondente exatamente à URL canônica MCP definida no estudo anterior, perfil de compatibilidade resource e escopo de leitura (por exemplo, mcp:read), se suportados. A URL funciona como identificador OAuth; não publicar endpoint real nesta PoC.
+4. Executar Authorization Code com PKCE S256 e state; validar assinatura via JWKS, emissor, audiência, expiração, cliente e escopos. Não aceitar token genérico ou de outro recurso.
+5. Registrar matriz de testes: recurso correto em autorização e token; recurso ausente; recurso desconhecido; divergência entre autorização e troca; token destinado a outra API; PKCE incorreto; escopo insuficiente. Distinguir rejeição pelo provedor de rejeição pela política do Resource Server. Não exigir que ausência de resource sempre falhe se o protocolo/provedor permitir recurso padrão; o fluxo MCP deverá exigir token vinculado ao recurso correto. Se refresh estiver disponível, verificar que não amplia audiência ou escopos.
+6. Confirmar compatibilidade de cliente estático com ChatGPT; não presumir suporte a CIMD/DCR. Registrar metadados observados e comportamento efetivo de resource. Se houver incompatibilidade, interromper e propor alternativas sem relaxar validação.
+7. Atualizar STATUS.md, com resultado aprovado/reprovado/inconclusivo, evidências sanitizadas, referências, custos, limitações e próximo passo. Commit e push apenas na feature/oauth-mcp.
+
+Não publicar tokens, códigos, cookies, credenciais ou identificadores pessoais. Não modificar VM, servidor MCP, banco de dados, Caddy, Docker ou main nesta tarefa. O teste de integração real com ChatGPT será posterior à aprovação da arquitetura.
+
 ## Riscos e pendências técnicas
 
 - O token interno MCP está em arquivo com modo 0644, segundo o diagnóstico. Avaliar proprietário, grupo, UID/GID dos containers e montagem de secrets antes de restringir permissões; não aplicar chmod 0600 ou 0640 cegamente.
@@ -251,7 +268,7 @@ Realizar estudo de viabilidade, sem alterações funcionais ou operacionais:
 
 Não habilitar serviços, modificar código funcional ou credenciais, publicar novas rotas, alterar permissões nem reiniciar containers nesta tarefa de investigação.
 
-Resultado: estudo concluído e documentado acima, sem alterações funcionais ou operacionais. Próxima decisão pendente: Anderson e ChatGPT revisarem a recomendação e aprovarem ou rejeitarem o protótipo controlado com Supabase Auth antes de qualquer implementação.
+Resultado: estudo concluído e documentado acima, sem alterações funcionais ou operacionais. Decisão posterior: PoC Supabase executada e reprovada na configuração nativa; PoC Auth0 aprovada como próxima tarefa ativa.
 
 ## Registro de entregas
 
@@ -262,6 +279,8 @@ Resultado: estudo concluído e documentado acima, sem alterações funcionais ou
 | 06/12/2026 | ChatGPT | Criação de STATUS.md na feature, consolidação do diagnóstico e próximo estudo |
 | 06/12/2026 | Codex | PoC sem hook no Supabase isolado: três fluxos PKCE, audiência genérica e troca divergente aceita |
 | 06/12/2026 | Codex | Estudo documental de viabilidade OAuth, inspeção das interfaces reais do SDK 2.3.0 e das permissões do token; recomendação condicional de protótipo com Supabase Auth, sem mudanças funcionais |
+
+| 06/12/2026 | ChatGPT | Registro da aprovação da PoC Auth0 e critérios de teste |
 
 ## Como atualizar este arquivo
 
