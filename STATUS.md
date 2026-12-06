@@ -56,6 +56,107 @@ Nenhum código, segredo, configuração ativa ou container foi alterado ou reini
 
 Avaliar Supabase Auth como servidor de autorização OAuth 2.1, evitando adicionar um serviço pesado à VM. A escolha não está aprovada como implementação definitiva. Confirmar a disponibilidade no plano gratuito e a compatibilidade com os requisitos atuais do ChatGPT, do protocolo MCP e do SDK instalado, especialmente identificação do recurso, audiência e escopos. Se houver incompatibilidade, documentar alternativas antes de escolher.
 
+## Estudo de viabilidade OAuth — Codex (06/12/2026)
+
+Esta seção registra investigação documental e inspeção somente leitura do ambiente. Nenhum serviço OAuth foi habilitado, nenhuma rota foi publicada, nenhuma credencial ou permissão foi alterada e nenhum container foi reiniciado.
+
+### Evidências confirmadas
+
+#### Requisitos do ChatGPT e do MCP
+
+- O servidor MCP HTTP deve atuar como **OAuth Resource Server**: validar o Bearer token em cada requisição, mas não emitir tokens nem implementar login.
+- O cliente descobre o servidor de autorização por **Protected Resource Metadata (RFC 9728)**. Uma requisição sem token deve receber `401` e `WWW-Authenticate` com `resource_metadata`.
+- O ChatGPT usa Authorization Code com PKCE `S256` e envia o parâmetro RFC 8707 `resource` nas requisições de autorização e de token.
+- O token precisa ser validado quanto a assinatura, emissor, audiência/recurso, expiração, validade temporal e escopos. O recurso canônico deve ser exatamente a URL pública do endpoint MCP.
+- O ChatGPT aceita credenciais estáticas, Client ID Metadata Documents (CIMD) ou Dynamic Client Registration (DCR). A documentação atual prefere CIMD quando o provedor o suporta, mas mantém DCR compatível.
+- O endpoint externo pode usar Streamable HTTP, já adotado pelo projeto. A porta interna 8001 não precisa nem deve ser publicada diretamente no host; o Caddy pode encaminhar somente as rotas necessárias.
+
+#### SDK MCP Python instalado
+
+Foi inspecionado o container ativo, sem modificar seu estado:
+
+- `mcp==2.3.0`, `pydantic==2.14.4`, `starlette==1.10.0` e `uvicorn==0.55.0`.
+- `MCPServer` aceita `token_verifier=` e `auth=AuthSettings(...)`.
+- `TokenVerifier.verify_token(token)` deve retornar `AccessToken` ou `None`.
+- `AccessToken` possui `client_id`, `scopes`, `expires_at`, `resource`, `subject` e `claims`.
+- `AuthSettings` possui `issuer_url`, `resource_server_url`, `required_scopes` e `validate_token_resource`.
+- Na versão 2.3.0, `validate_token_resource=True` compara `AccessToken.resource` com `resource_server_url`; deixá-lo indefinido gera aviso e não aplica essa comparação. A recomendação é configurá-lo explicitamente ou validar a audiência integralmente no `TokenVerifier`.
+- O SDK publica Protected Resource Metadata e produz os desafios HTTP 401/403 quando `token_verifier` e `AuthSettings` são configurados juntos.
+- A versão 2.3.0 já contém a correção para a vulnerabilidade de aceitação de token destinado a outro recurso que afetava versões 2.0.0 a 2.1.1. Isso não elimina a obrigação de configurar a validação de audiência/recurso.
+
+#### Supabase Auth
+
+- O Supabase Auth oferece servidor OAuth 2.1 em beta, disponível em todos os planos e sem cobrança separada.
+- Suporta Authorization Code com PKCE, refresh token, descoberta, JWKS, clientes públicos ou confidenciais e DCR opcional.
+- O plano gratuito documenta cota de 50.000 MAUs; usuários que autenticarem ou renovarem token contam como MAU. A permanência no plano gratuito continua sujeita às demais cotas e políticas do projeto.
+- É necessário habilitar o servidor OAuth, hospedar uma interface de autenticação/consentimento e cadastrar previamente o cliente ou habilitar DCR.
+- DCR permite que qualquer cliente alcançável se registre; deve ser acompanhado de consentimento explícito, monitoramento, revogação e revisão de redirect URIs.
+- Os access tokens são JWTs e podem ter `aud` personalizado por Custom Access Token Hook. A validação local deve usar JWKS e algoritmo assimétrico, sem compartilhar o segredo JWT do projeto.
+- Os escopos OAuth nativos documentados atualmente são `openid`, `email`, `profile` e `phone`; escopos personalizados ainda não são suportados diretamente. Esses escopos controlam informações OIDC, não o acesso às tabelas nem às ferramentas MCP.
+- A documentação consultada não comprova de forma suficiente que o Supabase preserve automaticamente o parâmetro RFC 8707 `resource` enviado pelo ChatGPT e o transforme em `aud`. Essa compatibilidade precisa ser testada antes da aprovação definitiva. Um hook baseado no `client_id` pode definir audiência fixa, mas não deve ser tratado como equivalente ao eco dinâmico de `resource` sem teste.
+
+### Avaliação de viabilidade
+
+O Supabase Auth é **viável para um protótipo controlado**, com a vantagem de evitar um novo serviço pesado na VM. A adoção definitiva ainda não está aprovada.
+
+Recomendação para o primeiro teste:
+
+1. Usar um cliente ChatGPT pré-registrado ou DCR em ambiente controlado; não depender de CIMD, pois não foi encontrada confirmação de suporte do Supabase a CIMD.
+2. Definir a URL canônica proposta como `https://laborat-anderson.ddns.net/mcp` e exigir essa mesma audiência no token.
+3. Configurar um Custom Access Token Hook limitado ao cliente OAuth aprovado para emitir `aud` igual ao recurso MCP.
+4. Não exigir escopo fictício. Enquanto não houver escopo personalizado, usar validação de `client_id`, `aud`, `iss`, `exp`/`nbf`, assinatura e uma política explícita de leitura no servidor MCP; a tela de consentimento deve explicar claramente o acesso a `id` e `nome`.
+5. Manter o token `X-MCP-Token` exclusivamente na comunicação MCP → FastAPI. O token OAuth não deve ser repassado à FastAPI nem ao PostgreSQL.
+6. Se o teste mostrar rejeição do parâmetro `resource`, audiência incorreta, escopos inadequados ou DCR incompatível, interromper a implementação e comparar um provedor com suporte MCP/CIMD explícito, como Auth0, antes de desenvolver servidor OAuth próprio.
+
+### Arquivos provavelmente afetados em uma etapa futura
+
+- `mcp_server/server.py`: `TokenVerifier`, validação JWT/JWKS e `AuthSettings`.
+- `mcp_server/requirements.txt`: biblioteca consolidada de JWT/JWKS, com versão fixada após protótipo e auditoria.
+- `compose.yaml` e/ou `compose.override.yaml`: parâmetros não secretos de issuer, recurso, JWKS e escopos; segredos continuam fora do Git.
+- `caddy/Caddyfile`: encaminhamento restrito de `/mcp` e do Protected Resource Metadata para o serviço MCP, sem publicar a porta 8001.
+- frontend/rotas específicas ainda a definir: login Supabase e tela de consentimento. A autenticação web existente não é automaticamente uma sessão Supabase Auth e não deve ser confundida com ela.
+- `README.md`, `docs/09-servidor-mcp.md`, `docs/11-diagramas-tecnicos.md` e `docs/12-guia-de-reproducao.md`: arquitetura aprovada, configuração sanitizada e evidências reais.
+
+### Estratégia de testes proposta
+
+1. Testes unitários do verificador: assinatura, `iss`, `aud/resource`, `exp`, `nbf`, escopos e `client_id`.
+2. Testes HTTP locais: Protected Resource Metadata, 401 sem token, 401 com token inválido/expirado, 403 por política insuficiente e sucesso com token válido.
+3. Confirmar que uma requisição rejeitada não chega às ferramentas nem à FastAPI.
+4. Validar `docker compose config --quiet`, saúde da API, autenticação web existente, CSRF e ferramentas internas antes e depois de qualquer rebuild futuro.
+5. Testar descoberta, DCR ou cliente estático e PKCE com MCP Inspector.
+6. Somente após isso, publicar a rota pelo Caddy e testar o ChatGPT com dados fictícios e evidências sanitizadas.
+
+### Compatibilidade de permissões do token interno
+
+Inspeção somente leitura confirmou:
+
+- arquivo no host e mounts: modo `0644`, UID/GID `1001:1001`;
+- container MCP: UID/GID `10001:10001`;
+- container API: UID/GID `10001:10001`.
+
+Aplicar `chmod 0600` no arquivo atual impediria a leitura pelos dois containers. A correção recomendada para uma etapa operacional é testar uma cópia de rollback e então usar propriedade/grupo compatível com GID 10001 e modo `0640`, ou uma ACL mínima equivalente. Antes da mudança devem ser verificados o comportamento de bind mount do Compose, a leitura em ambos os containers e a recuperação após recriação. Nenhuma permissão foi alterada nesta tarefa.
+
+### Referências oficiais consultadas
+
+- OpenAI — autenticação de plugins/MCP: https://developers.openai.com/plugins/build/auth
+- OpenAI — adicionar servidor MCP personalizado: https://developers.openai.com/api/docs/guides/custom-mcp-server
+- MCP — especificação de autorização 2026-07-28: https://modelcontextprotocol.io/specification/2026-07-28/basic/authorization
+- MCP Python SDK — autorização do servidor: https://py.sdk.modelcontextprotocol.io/run/authorization/
+- MCP Python SDK — release 2.3.0: https://github.com/modelcontextprotocol/python-sdk/releases/tag/v2.3.0
+- Supabase — OAuth 2.1 Server: https://supabase.com/docs/guides/auth/oauth-server
+- Supabase — MCP Authentication: https://supabase.com/docs/guides/auth/oauth-server/mcp-authentication
+- Supabase — OAuth Flows: https://supabase.com/docs/guides/auth/oauth-server/oauth-flows
+- Supabase — Token Security e RLS: https://supabase.com/docs/guides/auth/oauth-server/token-security
+- Supabase — Monthly Active Users: https://supabase.com/docs/guides/platform/manage-your-usage/monthly-active-users
+
+### Limitações desta investigação
+
+- Não foram habilitados Supabase Auth OAuth Server, DCR, hooks, usuários ou clientes OAuth.
+- Não foi executado fluxo real de autorização, consentimento, PKCE, emissão ou validação de token.
+- Não foram testados MCP Inspector ou ChatGPT nesta etapa.
+- A documentação oficial pode evoluir, especialmente porque o servidor OAuth do Supabase está em beta.
+- Não foi escolhido pacote Python de JWT nem desenho final da tela de consentimento.
+
 ## Riscos e pendências técnicas
 
 - O token interno MCP está em arquivo com modo 0644, segundo o diagnóstico. Avaliar proprietário, grupo, UID/GID dos containers e montagem de secrets antes de restringir permissões; não aplicar chmod 0600 ou 0640 cegamente.
@@ -70,7 +171,7 @@ Avaliar Supabase Auth como servidor de autorização OAuth 2.1, evitando adicion
 - [x] Publicar documentação inicial, diagramas e relatório de auditoria.
 - [x] Criar branch feature/oauth-mcp e AGENTS.md.
 - [x] Registrar diagnóstico operacional informado pelo Codex.
-- [ ] Estudar viabilidade do Supabase Auth com referências oficiais e interfaces reais do SDK MCP 2.3.0.
+- [x] Estudar viabilidade do Supabase Auth com referências oficiais e interfaces reais do SDK MCP 2.3.0.
 - [ ] Comparar alternativas e obter aprovação de Anderson para a arquitetura.
 - [ ] Projetar e implementar Authorization Code com PKCE S256, descoberta OAuth, identificação/registro de cliente conforme requisitos aplicáveis e validação dos tokens.
 - [ ] Verificar emissor, audiência/recurso, expiração e escopos.
@@ -84,7 +185,7 @@ Avaliar Supabase Auth como servidor de autorização OAuth 2.1, evitando adicion
 - [ ] Revisar alterações e solicitar aprovação para integrar feature em main.
 - [ ] Somente após conclusão e autorização, desativar recursos exclusivos do laboratório preservando VM e Supabase.
 
-## Próxima tarefa — Codex
+## Próxima tarefa — Codex (concluída em 06/12/2026)
 
 Realizar estudo de viabilidade, sem alterações funcionais ou operacionais:
 
@@ -97,6 +198,8 @@ Realizar estudo de viabilidade, sem alterações funcionais ou operacionais:
 
 Não habilitar serviços, modificar código funcional ou credenciais, publicar novas rotas, alterar permissões nem reiniciar containers nesta tarefa de investigação.
 
+Resultado: estudo concluído e documentado acima, sem alterações funcionais ou operacionais. Próxima decisão pendente: Anderson e ChatGPT revisarem a recomendação e aprovarem ou rejeitarem o protótipo controlado com Supabase Auth antes de qualquer implementação.
+
 ## Registro de entregas
 
 | Data | Agente | Entrega |
@@ -104,7 +207,9 @@ Não habilitar serviços, modificar código funcional ou credenciais, publicar n
 | 06/12/2026 | ChatGPT | AGENTS.md publicado em main e feature/oauth-mcp |
 | 06/12/2026 | Codex (relato recebido) | Diagnóstico Git, Docker, API, MCP e Caddy; risco de permissão 0644 |
 | 06/12/2026 | ChatGPT | Criação de STATUS.md na feature, consolidação do diagnóstico e próximo estudo |
+| 06/12/2026 | Codex | Estudo documental de viabilidade OAuth, inspeção das interfaces reais do SDK 2.3.0 e das permissões do token; recomendação condicional de protótipo com Supabase Auth, sem mudanças funcionais |
 
 ## Como atualizar este arquivo
 
 Ao concluir cada tarefa, registrar data, agente, branch, commit pertinente, arquivos alterados, decisões, testes realmente executados, resultados, bloqueios e próxima ação. Preservar o histórico das decisões e distinguir proposta de implementação aprovada. Não inserir credenciais, dados pessoais de teste, cookies ou logs privados. Conferir o estado remoto antes de editar para evitar conflitos.
+
