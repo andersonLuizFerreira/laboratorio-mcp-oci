@@ -227,6 +227,38 @@ A PoC nativa do Supabase Auth sem hook foi reprovada quanto à vinculação de a
 
 Não publicar tokens, códigos, cookies, credenciais ou identificadores pessoais. Não modificar VM, servidor MCP, banco de dados, Caddy, Docker ou main nesta tarefa. O teste de integração real com ChatGPT será posterior à aprovação da arquitetura.
 
+## Resultado da PoC Auth0 — Codex (06/12/2026)
+
+**Aprovada para vinculação de audiência no fluxo principal. Inconclusiva para adoção definitiva.** O Auth0 emitiu um JWT que contém o recurso MCP canônico quando o cliente envia `resource` na autorização e na troca. Na troca divergente, devolveu HTTP 200 com a audiência original. O teste demonstrou que o parâmetro divergente não ampliou a audiência, mas o provedor também não sinalizou a divergência. A decisão de arquitetura segue pendente.
+
+### Ambiente e custo
+
+O painel mostrou plano atual Free e um trial adicional ativo. O teste usou tenant de desenvolvimento isolado, um cliente público Native pré-registrado, um usuário fictício em conexão dedicada com cadastro público fechado, callback loopback e duas APIs fictícias RS256 com autorização delegada ao cliente de teste. A API principal usou `https://laborat-anderson.ddns.net/mcp` e `mcp:read`. A API de controle usou um identificador distinto. O perfil Resource Parameter Compatibility e o emissor na resposta já estavam habilitados. DCR ficou desativado. A API principal teve acesso offline e o cliente teve rotação de refresh e grant Authorization Code. Nenhum plano pago ou add-on foi contratado. O preço oficial inclui Auth for MCP no Free. Como o trial estava ativo, esta rodada não mede o comportamento após seu término. [Preços do Auth0](https://auth0.com/pricing) · [Perfil Resource Parameter Compatibility](https://auth0.com/ai/docs/mcp/guides/resource-param-compatibility-profile)
+
+### Evidências observadas
+
+`/.well-known/openid-configuration` e `/.well-known/jwks.json` retornaram HTTP 200. A descoberta confirmou emissor, `/authorize`, `/oauth/token`, PKCE S256, método `none` e indicação de emissor no callback. O documento observado não anunciou CIMD nem endpoint de registro. Os sete callbacks tiveram `state` correspondente e emissor esperado. Os JWTs emitidos foram verificados localmente por RS256/JWKS, emissor, expiração, cliente (`azp` ou `client_id`), audiência e escopo. O validador exigiu a presença do identificador canônico em `aud` e o escopo `mcp:read`.
+
+| Cenário | Resposta do Auth0 | Política do Resource Server simulado |
+|---|---|---|
+| Recurso canônico na autorização e na troca | Troca 200. JWT com audiências canônica e UserInfo, incluindo `mcp:read` | Aceitou |
+| Recurso ausente nas duas etapas | Troca 200 com access token opaco | Rejeitou |
+| Recurso desconhecido | Callback com `access_denied` na autorização | Sem token para avaliar |
+| Autorização canônica e troca com outra API registrada | Troca 200. JWT manteve audiência canônica e UserInfo e preservou `mcp:read` | Aceitou o token para o MCP. A outra API não apareceu em `aud` |
+| Token emitido para a API de controle | Troca 200. JWT com audiências de controle e UserInfo, incluindo `mcp:read` | Rejeitou por audiência |
+| Verificador PKCE incorreto | Troca 403 com `invalid_grant` | Sem token para avaliar |
+| Recurso canônico com escopo `openid` apenas | Troca 200. JWT para audiência canônica e UserInfo, sem `mcp:read` | Rejeitou por escopo |
+
+O refresh nominal retornou HTTP 200, com audiência canônica e os escopos originais. Na tentativa combinada de solicitar a API de controle e `mcp:write`, retornou HTTP 200 com audiência canônica e sem escopos. O validador recusou esse JWT por escopo. O ensaio combinado mostrou ausência de ampliação nesse cenário. Ele não separou os efeitos das duas alterações do pedido de refresh.
+
+### Conclusão e limites
+
+O parâmetro na autorização selecionou a API correta, confirmado pela diferença entre os fluxos principal e de controle. A troca divergente não demonstrou tratamento explícito do `resource` no token endpoint. Os resultados não sustentam afirmar conformidade integral ou uma falha de isolamento entre as APIs. O cliente estático público funcionou no cliente local e é uma modalidade documentada pela OpenAI. O login real no ChatGPT, o callback de produção e a confirmação pós-trial ficaram fora desta rodada. Recomenda-se confirmar com o Auth0 o comportamento da troca divergente e repetir com o tenant sem o trial antes de decidir a adoção. Se a arquitetura exigir rejeição explícita da divergência, comparar outro provedor antes de implementar.
+
+Somente este documento integra o commit. A VM, os containers, o Supabase e o código funcional ficaram fora da execução. O servidor temporário local foi encerrado. Os recursos de teste do Auth0 permanecem no tenant isolado. Nenhum código de autorização, token, cookie, senha ou identificador pessoal foi publicado.
+
+Referências: [RFC 8707, seção 2.2](https://www.rfc-editor.org/rfc/rfc8707.html#section-2.2) · [Perfil de compatibilidade do Auth0](https://auth0.com/ai/docs/mcp/guides/resource-param-compatibility-profile) · [Changelog Auth0](https://auth0.com/changelog?version=v202643) · [PKCE para clientes públicos](https://support.auth0.com/center/s/article/combining-pkce-and-a-client-secret-for-auth0-applications) · [Autenticação MCP na OpenAI](https://developers.openai.com/plugins/build/auth)
+
 ## Riscos e pendências técnicas
 
 - O token interno MCP está em arquivo com modo 0644, segundo o diagnóstico. Avaliar proprietário, grupo, UID/GID dos containers e montagem de secrets antes de restringir permissões; não aplicar chmod 0600 ou 0640 cegamente.
@@ -279,8 +311,8 @@ Resultado: estudo concluído e documentado acima, sem alterações funcionais ou
 | 06/12/2026 | ChatGPT | Criação de STATUS.md na feature, consolidação do diagnóstico e próximo estudo |
 | 06/12/2026 | Codex | PoC sem hook no Supabase isolado: três fluxos PKCE, audiência genérica e troca divergente aceita |
 | 06/12/2026 | Codex | Estudo documental de viabilidade OAuth, inspeção das interfaces reais do SDK 2.3.0 e das permissões do token; recomendação condicional de protótipo com Supabase Auth, sem mudanças funcionais |
-
 | 06/12/2026 | ChatGPT | Registro da aprovação da PoC Auth0 e critérios de teste |
+| 06/12/2026 | Codex | PoC Auth0 isolada: sete cenários e dois testes de refresh, com vínculo de audiência no fluxo principal e ressalva na troca divergente |
 
 ## Como atualizar este arquivo
 
