@@ -49,6 +49,7 @@ A configuração exata de portas, domínios, variáveis de ambiente e serviços 
 - [Servidor MCP e integração com a API](docs/09-servidor-mcp.md)
 - [Implementação dos arquivos da aplicação](docs/10-implementacao-dos-arquivos.md)
 - [Diagramas técnicos](docs/11-diagramas-tecnicos.md)
+- [Guia de reprodução](docs/12-guia-de-reproducao.md)
 
 ## Segurança
 
