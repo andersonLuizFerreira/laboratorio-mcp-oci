@@ -50,6 +50,7 @@ A configuração exata de portas, domínios, variáveis de ambiente e serviços 
 - [Implementação dos arquivos da aplicação](docs/10-implementacao-dos-arquivos.md)
 - [Diagramas técnicos](docs/11-diagramas-tecnicos.md)
 - [Guia de reprodução](docs/12-guia-de-reproducao.md)
+- [Auditoria de segurança](docs/13-auditoria-de-seguranca.md)
 
 ## Segurança
 
