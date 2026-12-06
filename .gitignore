@@ -25,9 +25,19 @@ venv/
 # Node
 node_modules/
 npm-debug.log*
+yarn-debug.log*
 
 # Database and local backups
 *.dump
 *.sql.gz
 compose.yaml.bak-*
 
+# Local data
+data/
+volumes/
+
+# Editors and operating system
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
