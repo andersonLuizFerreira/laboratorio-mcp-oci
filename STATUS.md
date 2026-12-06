@@ -215,7 +215,7 @@ Referências: [RFC 8707](https://www.rfc-editor.org/rfc/rfc8707), [autenticaçã
 
 A PoC nativa do Supabase Auth sem hook foi reprovada quanto à vinculação de audiência ao recurso. Preservar Supabase como PostgreSQL; não alterar autenticação web, API, MCP, Caddy ou containers. Anderson aprovou investigar e testar Auth0 como próximo provedor, com prioridade absoluta ao plano gratuito. A aprovação não equivale à autorização de implantação definitiva ou contratação paga.
 
-### Próxima tarefa ativa — Codex: PoC Auth0 isolada
+### Tarefa concluída — Codex: PoC Auth0 isolada
 
 1. Confirmar na documentação oficial atual do Auth0 e da OpenAI a disponibilidade no plano gratuito de Resource Parameter Compatibility Profile (RFC 8707), API personalizada, PKCE S256, JWKS, escopos e registro estático de cliente; identificar limitações de tenant, funcionalidades beta e custos. Registrar links e data. Se algum recurso indispensável exigir pagamento, interromper e reportar.
 2. Usar tenant de teste isolado, cliente público de teste pré-registrado, redirect URI loopback controlada e conta fictícia. Antes de criar recursos externos ou habilitar configurações, apresentar as mudanças necessárias ao responsável; não habilitar DCR público nem contratar serviços.
@@ -259,6 +259,23 @@ Somente este documento integra o commit. A VM, os containers, o Supabase e o có
 
 Referências: [RFC 8707, seção 2.2](https://www.rfc-editor.org/rfc/rfc8707.html#section-2.2) · [Perfil de compatibilidade do Auth0](https://auth0.com/ai/docs/mcp/guides/resource-param-compatibility-profile) · [Changelog Auth0](https://auth0.com/changelog?version=v202643) · [PKCE para clientes públicos](https://support.auth0.com/center/s/article/combining-pkce-and-a-client-secret-for-auth0-applications) · [Autenticação MCP na OpenAI](https://developers.openai.com/plugins/build/auth)
 
+
+## Decisão de arquitetura — Auth0 (06/12/2026)
+
+Anderson aprovou o Auth0 como provedor de autorização para o laboratório e autorizou avançar com a implementação local. O Supabase permanece como PostgreSQL, sem alteração de sua autenticação. A publicação externa continua condicionada aos testes, revisão de segurança e confirmação de que as funcionalidades necessárias permanecem no plano gratuito após o trial. A troca divergente observada na PoC não ampliou audiência, mas não comprova conformidade integral com RFC 8707; registrar essa ressalva e consultar o provedor antes da exposição externa. Não contratar plano pago.
+
+### Próxima tarefa ativa — Codex: implementar Resource Server MCP local
+
+1. Sincronizar feature/oauth-mcp, conferir árvore limpa, ler AGENTS.md e STATUS.md, inspecionar código, configuração efetiva e interfaces reais do SDK instalado. Preservar main.
+2. Implementar módulo de validação JWT/JWKS usando biblioteca consolidada, com dependência fixada e revisada. Configurar issuer HTTPS confiável, JWKS fixo do tenant aprovado, audiência canônica MCP, lista explícita de client IDs autorizados e escopo mcp:read por configuração externa. Validar RS256 (lista fixa de algoritmos), assinatura, iss, aud, exp, nbf quando presente, sub e identidade do cliente conforme claims documentados pelo Auth0; rejeitar tokens opacos, claims malformados, algoritmos indevidos, clientes não autorizados e chaves desconhecidas. Não confiar em URLs de chaves fornecidas pelo token. Validar audiência por presença do identificador exato na lista de aud (UserInfo adicional observado na PoC é permitido), nunca por prefixo. Não transformar um claim não verificado em recurso autorizado. Aplicar timeout, cache e atualização limitada de JWKS, falhando de modo fechado quando não houver chave válida. Não registrar tokens.
+3. Integrar TokenVerifier e AuthSettings do SDK MCP 2.3.0; configurar issuer_url, resource_server_url, required_scopes e validate_token_resource=True conforme interfaces verificadas. Expor Protected Resource Metadata apenas no ambiente de testes interno. Garantir que chamadas sem autenticação ou autorização não executem ferramentas. Não criar servidor de autorização próprio: Auth0 emite tokens e o MCP apenas os valida.
+4. Manter verificar_api e listar_pessoas e a comunicação X-MCP-Token com FastAPI inalteradas. Não encaminhar Bearer OAuth à API ou ao banco. Preservar sessão web e CSRF.
+5. Criar testes automatizados com chaves e JWTs fictícios: válido, ausente, opaco, assinatura inválida, alg indevido, issuer incorreto, audiência incorreta, audiência múltipla válida, expiração, nbf futuro, cliente não autorizado, escopo insuficiente, JWKS indisponível e rotação de chave. Testar também metadados RFC 9728, desafios HTTP 401/403 conforme SDK, rejeição antes da execução das ferramentas, e fluxo Streamable HTTP com cliente compatível. Evitar chamadas ao banco real nos testes automatizados.
+6. Preparar configuração de exemplo sem segredos, documentar parâmetros e alterações necessárias no Compose local. Validar sintaxe e executar testes em ambiente isolado sem publicar portas. Não alterar Caddy ativo, liberar rota pública, reiniciar containers ativos ou modificar permissões do token existente nesta tarefa. Preparar procedimento separado de correção 0644 → 0640 com grupo compatível e verificação/rollback, sem ler ou imprimir o valor.
+7. Registrar resultados reais e pendências em STATUS.md, atualizar documentação pertinente, revisar diff e segredos, commit e push somente na feature. Se alguma interface do SDK divergir ou teste falhar, documentar e não afrouxar requisitos. Entregar instruções de implantação local e rollback para revisão antes de alterar serviços ativos.
+
+Critério de aceitação: testes locais positivos e negativos demonstram isolamento de audiência/cliente/escopo e autenticação obrigatória; configuração segura e documentação reproduzível; nenhum impacto no ambiente ativo. Não declarar integração ChatGPT concluída até teste real posterior.
+
 ## Riscos e pendências técnicas
 
 - O token interno MCP está em arquivo com modo 0644, segundo o diagnóstico. Avaliar proprietário, grupo, UID/GID dos containers e montagem de secrets antes de restringir permissões; não aplicar chmod 0600 ou 0640 cegamente.
@@ -274,7 +291,7 @@ Referências: [RFC 8707, seção 2.2](https://www.rfc-editor.org/rfc/rfc8707.htm
 - [x] Criar branch feature/oauth-mcp e AGENTS.md.
 - [x] Registrar diagnóstico operacional informado pelo Codex.
 - [x] Estudar viabilidade do Supabase Auth com referências oficiais e interfaces reais do SDK MCP 2.3.0.
-- [ ] Comparar alternativas e obter aprovação de Anderson para a arquitetura.
+- [x] Comparar alternativas e obter aprovação de Anderson para a arquitetura (Auth0 aprovado para implementação local; exposição externa condicionada).
 - [ ] Projetar e implementar Authorization Code com PKCE S256, descoberta OAuth, identificação/registro de cliente conforme requisitos aplicáveis e validação dos tokens.
 - [ ] Verificar emissor, audiência/recurso, expiração e escopos.
 - [ ] Corrigir permissões do segredo interno de forma compatível com os processos.
@@ -313,6 +330,8 @@ Resultado: estudo concluído e documentado acima, sem alterações funcionais ou
 | 06/12/2026 | Codex | Estudo documental de viabilidade OAuth, inspeção das interfaces reais do SDK 2.3.0 e das permissões do token; recomendação condicional de protótipo com Supabase Auth, sem mudanças funcionais |
 | 06/12/2026 | ChatGPT | Registro da aprovação da PoC Auth0 e critérios de teste |
 | 06/12/2026 | Codex | PoC Auth0 isolada: sete cenários e dois testes de refresh, com vínculo de audiência no fluxo principal e ressalva na troca divergente |
+
+| 06/12/2026 | ChatGPT | Aprovação de Auth0 e especificação da implementação local do Resource Server |
 
 ## Como atualizar este arquivo
 
