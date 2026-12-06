@@ -4,7 +4,7 @@ Laboratório prático de estudos sobre infraestrutura em nuvem e preparação de
 
 O projeto registra a implantação e a evolução de um ambiente próprio na Oracle Cloud Infrastructure (OCI), utilizando Linux, Docker Compose, FastAPI, Caddy e PostgreSQL gerenciado pelo Supabase.
 
-> **Estado do projeto:** laboratório encerrado como ambiente de execução e preservado como documentação técnica e portfólio. A implementação de um servidor MCP com transporte Streamable HTTP foi uma etapa planejada do estudo; não deve ser considerada concluída sem evidências de código e testes publicados neste repositório.
+> **Estado do projeto:** laboratório preservado como portfólio técnico. O repositório contém uma implementação Python de servidor MCP com transporte Streamable HTTP, duas ferramentas e uma rota FastAPI interna protegida por token. A configuração versionada não publica a porta MCP para clientes externos; portanto, não se afirma que uma conexão externa tenha sido concluída.
 
 ## Objetivos
 
@@ -46,6 +46,7 @@ A configuração exata de portas, domínios, variáveis de ambiente e serviços 
 - [API FastAPI](docs/06-api-fastapi.md)
 - [Segurança e publicação](docs/07-seguranca.md)
 - [Encerramento do laboratório](docs/08-encerramento.md)
+- [Servidor MCP e integração com a API](docs/09-servidor-mcp.md)
 
 ## Segurança
 
@@ -63,6 +64,8 @@ Use arquivos de exemplo, como `.env.example`, com valores fictícios e instruç�
 Os documentos descrevem a arquitetura e as etapas realizadas. Os arquivos de implantação só serão publicados depois de comparados com a versão efetivamente utilizada no ambiente e revisados para remover informações sensíveis.
 
 ## Status
+
+O código do servidor MCP está presente em `mcp_server/server.py`. Consulte [Servidor MCP e integração com a API](docs/09-servidor-mcp.md) para entender as ferramentas implementadas, a autenticação interna e a limitação de exposição de rede observada na configuração versionada.
 
 Este repositório é um registro técnico e educacional. Ele não representa um serviço atualmente em produção nem oferece garantias de implantação sem adaptação ao ambiente de quem o utilizar.
 
