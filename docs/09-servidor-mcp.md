@@ -4,7 +4,7 @@
 
 O laboratório contém uma implementação de servidor MCP em Python. O servidor foi criado para expor ferramentas que consultam a API FastAPI, mantendo o acesso ao PostgreSQL indireto: o servidor MCP não conecta diretamente ao banco.
 
-Esta documentação descreve o código versionado no repositório. Ela não afirma que um cliente MCP externo tenha sido conectado ou que o endpoint tenha sido publicado na Internet.
+A implantação HTTPS na VM e os testes externos estão registrados em [STATUS.md](../STATUS.md).
 
 ## Componentes envolvidos
 
@@ -90,9 +90,7 @@ Na configuração versionada:
 - não há mapeamento da porta 8001 do container MCP para a VM;
 - a API é publicada em `127.0.0.1:8000`;
 - o Caddy publica as portas 80 e 443;
-- o Caddyfile atual encaminha as requisições para a API e responde 404 para o caminho `/internal/mcp`.
-
-Consequentemente, o código do servidor MCP e o transporte Streamable HTTP estão implementados, mas os arquivos Compose/Caddy versionados não demonstram um endpoint MCP acessível por um cliente externo. A existência de um processo MCP no container, por si só, não comprova conexão externa ou teste bem-sucedido de cliente.
+- o Caddyfile encaminha ao MCP os caminhos exatos `/mcp` e `/.well-known/oauth-protected-resource/mcp`, bloqueia os caminhos internos de MCP da FastAPI e encaminha as demais requisições à API.
 
 ## Como reproduzir em outro ambiente
 
@@ -108,6 +106,6 @@ Não reutilize credenciais da VM original. Crie um token novo para cada instala�
 
 ## Testes e evidências
 
-Os testes automatizados usam o cliente Streamable HTTP do SDK contra a aplicação ASGI em memória. Eles cobrem as duas ferramentas, os metadados OAuth e os desafios de autenticação. A verificação com um cliente MCP externo continua pendente.
+Os testes automatizados usam o cliente Streamable HTTP do SDK contra a aplicação ASGI em memória. Eles cobrem as duas ferramentas, os metadados OAuth e os desafios de autenticação. Na VM, um cliente externo completou o fluxo OAuth com o Auth0 e chamou as duas ferramentas por HTTPS.
 
 Registre resultados de testes futuros nesta documentação, incluindo versão do cliente, configuração de conexão sem segredos, ferramenta executada e resultado observado.

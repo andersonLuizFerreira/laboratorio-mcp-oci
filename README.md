@@ -4,7 +4,7 @@ Laboratório prático de estudos sobre infraestrutura em nuvem e preparação de
 
 O projeto registra a implantação e a evolução de um ambiente próprio na Oracle Cloud Infrastructure (OCI), utilizando Linux, Docker Compose, FastAPI, Caddy e PostgreSQL gerenciado pelo Supabase.
 
-> **Estado do projeto:** laboratório preservado como portfólio técnico. O repositório contém uma implementação Python de servidor MCP com transporte Streamable HTTP, duas ferramentas e uma rota FastAPI interna protegida por token. A configuração versionada não publica a porta MCP para clientes externos; portanto, não se afirma que uma conexão externa tenha sido concluída.
+> **Estado do projeto:** servidor MCP publicado via Caddy com HTTPS e Auth0, usando Streamable HTTP. As duas ferramentas de leitura foram validadas com dados fictícios. O cadastro e o teste do conector no ChatGPT estão pendentes. Veja [STATUS.md](STATUS.md) para parâmetros de cadastro e evidências.
 
 ## Objetivos
 

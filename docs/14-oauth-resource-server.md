@@ -34,7 +34,7 @@ python -m unittest discover -s tests -v
 
 Os testes geram chaves de uso efêmero, simulam o JWKS e a API e usam Streamable HTTP via ASGI em memória, sem publicar portas. A descoberta e o login real pelo ChatGPT pertencem à validação posterior.
 
-## Implantação interna e rollback propostos
+## Procedimento para implantação interna
 
 1. Para validar o exemplo em um host com Compose, copie `mcp_server/.env.example` para `mcp_server/.env.oauth-local` e substitua os valores fictícios. Na raiz, execute:
 
@@ -52,8 +52,8 @@ Os testes geram chaves de uso efêmero, simulam o JWKS e a API e usam Streamable
 
 Em uma janela futura autorizada, registre modo, UID e GID com `stat` e confira `id` nos containers API e MCP. O diagnóstico anterior registrou modo `0644`, arquivo com grupo `1001` e processos com GID `10001`. Confirme os valores e a montagem vigentes antes de agir. Se o GID efetivo ainda for compartilhado, mantenha o dono atual, use `chgrp` com o GID confirmado e aplique modo `0640`. Verifique a leitura com `test -r /run/secrets/mcp_api_token` no contexto padrão dos dois containers e repita após eventual recriação autorizada. Rode uma consulta fictícia para checar a integração. Para reverter, restaure o GID e o modo anotados e repita as verificações. Use apenas metadados de arquivo durante o procedimento.
 
-## Pendências antes da exposição externa
+## Implantação externa
 
-Revalidar os recursos no Free sem o trial, consultar o Auth0 sobre a troca com `resource` divergente, revisar DNS rebinding e os hosts/origens permitidos para o futuro proxy e testar o cliente ChatGPT com o callback oficial aprovado. A configuração atual não encaminha `/mcp` nem seus metadados pelo Caddy.
+O Caddy encaminha somente os caminhos exatos `/mcp` e `/.well-known/oauth-protected-resource/mcp` ao serviço MCP. A autenticação é obrigatória para o transporte. Consulte [STATUS.md](../STATUS.md) para os parâmetros de cadastro no ChatGPT, a validação por HTTPS, a reversão e as pendências após a implantação.
 
 Referências: [Autorização no SDK MCP](https://py.sdk.modelcontextprotocol.io/run/authorization/) · [Perfis de access token no Auth0](https://support.auth0.com/center/s/article/receive-the-client-id-claim-instead-of-the-azp-claim-in-an-auth0-access-token) · [PyJWT](https://pyjwt.readthedocs.io/en/stable/changelog.html) · [Autenticação MCP na OpenAI](https://developers.openai.com/plugins/build/auth)

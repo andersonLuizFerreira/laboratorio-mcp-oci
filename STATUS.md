@@ -7,7 +7,7 @@ Regras de colaboração: [AGENTS.md](AGENTS.md).
 
 ## Objetivo atual
 
-Concluir a integração externa do servidor MCP com o ChatGPT, usando HTTPS e OAuth, mantendo a comunicação interna com a FastAPI protegida pelo token existente. Validar as ferramentas com dados de teste antes de encerrar o laboratório. Preservar a VM para o futuro CRM e priorizar o plano gratuito.
+O MCP está publicado com HTTPS e Auth0. O fluxo OAuth e as duas ferramentas foram validados com dados fictícios. Falta cadastrar e testar o conector no ChatGPT. A comunicação MCP → FastAPI usa o token interno existente.
 
 ## Diagnóstico registrado
 
@@ -285,11 +285,59 @@ Critério de aceitação: testes locais positivos e negativos demonstram isolame
 - `README.md`, `docs/09-servidor-mcp.md` e [docs/14-oauth-resource-server.md](docs/14-oauth-resource-server.md) registram configuração, implantação interna futura, rollback da imagem e procedimento separado para ajustar o grupo e o modo do token interno. Nenhuma dessas mudanças foi aplicada à VM.
 - Pendências para implantação externa: revisar proxy e hosts/origens, verificar o Auth0 Free pós-trial, esclarecer o parâmetro divergente na troca, validar a aplicação web real e testar o callback e o conector ChatGPT. Referências oficiais estão no guia de implantação.
 
+## Implantação HTTPS e Auth0 — Codex (06/12/2026)
+
+Anderson autorizou a implantação na VM e a publicação HTTPS. A VM avançou na branch `feature/oauth-mcp` para `26fa7b1`, base da imagem implantada. A configuração local passou a incluir `compose.oauth.example.yaml` ao final da lista efetiva do Compose e recebeu o emissor Auth0, o recurso canônico, o ID do cliente autorizado e o escopo `mcp:read`. A configuração passou em `docker compose config --quiet`. Somente o MCP foi reconstruído e recriado. A FastAPI seguiu saudável com o mesmo tempo de atividade, usando a configuração existente do Supabase e da autenticação.
+
+`caddy/Caddyfile` encaminha os caminhos exatos `/mcp` e `/.well-known/oauth-protected-resource/mcp` para `mcp:8001`, com preservação do caminho. A porta 8001 permanece na rede Docker. Os caminhos `/mcp/*`, `/internal/mcp` e `/internal/mcp/*` retornam 404. O Caddy validou e recarregou a configuração em execução. O cliente público existente do Auth0 recebeu o callback oficial do ChatGPT na lista de URLs permitidas, mantendo o callback loopback usado no teste. Nenhuma contratação foi realizada.
+
+| Teste na implantação | Resultado |
+|---|---|
+| Descoberta pública por HTTPS | HTTP 200 com o emissor Auth0, recurso canônico e `mcp:read` |
+| `/mcp` sem Bearer ou com token opaco | HTTP 401 com desafio Bearer |
+| Rota pública `/mcp/pessoas` | HTTP 404 |
+| Rota preexistente `/health` | HTTP 200 com estado `ok` |
+| Authorization Code + PKCE S256 com conta fictícia, `state` e emissor verificados | Troca por access token Auth0 HTTP 200 |
+| Inicialização Streamable HTTP através do Caddy, protocolo `2025-11-25` | HTTP 200 e sessão estabelecida |
+| `tools/list` e chamadas autenticadas | `verificar_api` retornou `ok` e `listar_pessoas` com limite 1 retornou um registro no formato esperado |
+
+### Cadastro no ChatGPT
+
+- URL MCP: `https://laborat-anderson.ddns.net/mcp`.
+- Autenticação: OAuth com cliente público pré-registrado. Use o Client ID da aplicação Auth0 `laboratorio-mcp-rfc8707-poc` e deixe o segredo em branco. O método do cliente é `none`.
+- Recurso OAuth: a mesma URL MCP. Escopo exigido: `mcp:read`.
+- Metadados do recurso: `https://laborat-anderson.ddns.net/.well-known/oauth-protected-resource/mcp`. O emissor e seus endpoints são descobertos a partir desse documento.
+- Callback registrado: `https://chatgpt.com/connector_platform_oauth_redirect`. Se a tela de cadastro apresentar uma URL de retorno específica, registre essa URL exata em **Allowed Callback URLs** no Auth0.
+
+O cadastro e o login dentro do ChatGPT seguem pendentes. A evidência de OAuth usa o cliente de teste, com o trial Auth0 ativo. Ainda falta confirmar o comportamento no Free após o trial. A implantação preserva a validação de audiência exata pelo MCP. O teste da sessão web com credenciais e a investigação da troca divergente de `resource` seguem sem nova execução nesta entrega.
+
+### Reversão da implantação
+
+Primeiro feche a rota externa para evitar encaminhar tráfego durante a restauração da imagem anterior. Se qualquer etapa falhar, interrompa a sequência e verifique a configuração efetiva.
+
+```sh
+cd /home/ubuntu/laboratorio-mcp
+backup=/home/ubuntu/.config/laboratorio-mcp/mcp/rollback-oauth-yV6HnSQ0
+cp -p "$backup/Caddyfile" caddy/Caddyfile
+sudo docker compose exec -T caddy caddy validate --config /etc/caddy/Caddyfile
+sudo docker compose exec -T caddy caddy reload --config /etc/caddy/Caddyfile
+# Confirme que /mcp não chega ao Resource Server antes de continuar.
+cp -p "$backup/env" .env
+sudo docker tag "$(cat "$backup/image-tag")" laboratorio-mcp-mcp:latest
+sudo docker compose config --quiet
+sudo docker compose up -d --no-deps --no-build --force-recreate mcp
+sudo docker compose ps
+```
+
+Confirme a saúde da FastAPI, a ausência de porta publicada no MCP e o retorno ao comportamento anterior. Se o conector for descontinuado, retire somente o callback do ChatGPT de **Allowed Callback URLs** no Auth0. A imagem e as cópias locais necessárias foram verificadas. A reversão não foi executada. O Git registra somente o Caddyfile e a documentação desta implantação.
+
+Referências oficiais: [Cadastro de servidor MCP no ChatGPT](https://developers.openai.com/api/docs/guides/custom-mcp-server) · [OAuth e callbacks no ChatGPT](https://developers.openai.com/plugins/build/auth) · [Proxy reverso do Caddy](https://caddyserver.com/docs/caddyfile/directives/reverse_proxy).
+
 ## Riscos e pendências técnicas
 
 - O token interno MCP está em arquivo com modo 0644, segundo o diagnóstico. Avaliar proprietário, grupo, UID/GID dos containers e montagem de secrets antes de restringir permissões; não aplicar chmod 0600 ou 0640 cegamente.
-- A autenticação OAuth foi implementada e testada em ambiente isolado. A implantação e o acesso externo seguem pendentes.
-- A regra Caddy que bloqueia /internal/mcp não deve ser removida indiscriminadamente. Projetar uma rota externa específica para o servidor MCP e revisar a exposição da rota interna FastAPI /mcp/pessoas, que tem proteção própria por token.
+- O conector no ChatGPT e a disponibilidade dos recursos Auth0 após o trial ainda precisam de validação.
+- Preserve o bloqueio no Caddy aos caminhos internos da FastAPI. A consulta pelo MCP passa pela ferramenta autorizada.
 - O Compose local não versionado contém parte da configuração efetiva; preservar suas funções e nunca publicar valores de credenciais.
 - Não afirmar ausência absoluta de segredos ou segurança integral com base na auditoria anterior, que foi limitada.
 
@@ -300,16 +348,17 @@ Critério de aceitação: testes locais positivos e negativos demonstram isolame
 - [x] Criar branch feature/oauth-mcp e AGENTS.md.
 - [x] Registrar diagnóstico operacional informado pelo Codex.
 - [x] Estudar viabilidade do Supabase Auth com referências oficiais e interfaces reais do SDK MCP 2.3.0.
-- [x] Comparar alternativas e obter aprovação de Anderson para a arquitetura (Auth0 aprovado para implementação local; exposição externa condicionada).
-- [ ] Projetar e implementar Authorization Code com PKCE S256, descoberta OAuth, identificação/registro de cliente conforme requisitos aplicáveis e validação dos tokens.
+- [x] Comparar alternativas e obter aprovação de Anderson para a arquitetura e a publicação externa com Auth0.
+- [x] Implementar descoberta OAuth, validação de access tokens e uso de cliente pré-registrado com Authorization Code e PKCE S256.
 - [x] Verificar emissor, audiência/recurso, expiração e escopos com tokens e JWKS fictícios.
 - [ ] Corrigir permissões do segredo interno de forma compatível com os processos.
-- [ ] Configurar rota HTTPS externa específica no Caddy, sem publicar diretamente a porta 8001.
-- [ ] Validar sintaxe, dependências, testes locais, autenticação web e comunicação MCP → API.
+- [x] Configurar rota HTTPS externa específica no Caddy, sem publicar diretamente a porta 8001.
+- [x] Validar sintaxe, dependências, testes locais e comunicação MCP → API.
+- [ ] Validar uma sessão autenticada da aplicação web.
 - [x] Testar rejeição de acesso sem token, token inválido, expirado e escopo insuficiente em ambiente isolado.
-- [ ] Testar cliente MCP compatível, por exemplo MCP Inspector.
+- [x] Testar Streamable HTTP pelo HTTPS público com cliente de teste e token real do Auth0.
 - [ ] Configurar e testar conector ChatGPT autenticado, com dados fictícios.
-- [ ] Atualizar documentação e registrar evidências sanitizadas.
+- [x] Atualizar documentação e registrar evidências sanitizadas.
 - [ ] Revisar alterações e solicitar aprovação para integrar feature em main.
 - [ ] Somente após conclusão e autorização, desativar recursos exclusivos do laboratório preservando VM e Supabase.
 
@@ -342,6 +391,7 @@ Resultado: estudo concluído e documentado acima, sem alterações funcionais ou
 
 | 06/12/2026 | ChatGPT | Aprovação de Auth0 e especificação da implementação local do Resource Server |
 | 06/12/2026 | Codex | Resource Server Auth0 local, oito testes isolados e guia de implantação e rollback |
+| 06/12/2026 | Codex | Implantação HTTPS do MCP na VM com Auth0, duas ferramentas validadas e callback do ChatGPT registrado |
 
 ## Como atualizar este arquivo
 
