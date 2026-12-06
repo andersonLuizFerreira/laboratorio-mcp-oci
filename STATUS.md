@@ -157,6 +157,21 @@ Aplicar `chmod 0600` no arquivo atual impediria a leitura pelos dois containers.
 - A documentação oficial pode evoluir, especialmente porque o servidor OAuth do Supabase está em beta.
 - Não foi escolhido pacote Python de JWT nem desenho final da tela de consentimento.
 
+
+
+## Revisão independente do estudo pelo ChatGPT (06/12/2026)
+
+Foram conferidas as páginas oficiais atuais da OpenAI, MCP e Supabase.
+
+- A OpenAI exige que o parâmetro RFC 8707 `resource` seja mantido no fluxo de autorização e token, e que o access token seja vinculado ao recurso MCP esperado (normalmente por `aud`). O Resource Server deve validar assinatura, emissor, audiência, expiração e escopos. Referência: https://developers.openai.com/plugins/build/auth
+- A especificação MCP também exige que o cliente envie `resource` tanto na autorização quanto na troca do token e que o servidor valide que o token foi emitido para aquele recurso. Referência: https://github.com/modelcontextprotocol/modelcontextprotocol/blob/main/docs/specification/2025-11-25/basic/authorization.mdx
+- A documentação Supabase confirma OAuth 2.1 com PKCE, JWKS e Custom Access Token Hooks. Porém, foi encontrado um issue público ainda aberto no projeto supabase/auth solicitando suporte explícito a RFC 8707 (propagar `resource` para `aud`). Isso indica que não devemos presumir que o Supabase aceite e vincule dinamicamente o recurso enviado pelo ChatGPT: https://github.com/supabase/auth/issues/2610
+- Um Custom Access Token Hook que define audiência fixa com base no `client_id` pode ser suficiente para um protótipo de recurso único, mas não comprova, por si só, conformidade com o requisito de eco do parâmetro `resource`. A compatibilidade deve ser demonstrada por teste ponta a ponta e pela inspeção dos parâmetros e claims, sem aceitar tokens com audiência genérica.
+
+### Decisão da revisão
+
+**Supabase Auth permanece como candidato de protótipo, mas não está aprovado para implantação externa.** Antes de implementar, Codex deve verificar se a versão ativa do Supabase OAuth Server realmente preserva `resource` nos endpoints de autorização e token e se o token emitido contém a audiência canônica exata do MCP. Se não houver suporte, não contornar o requisito com validação permissiva ou audiência genérica; comparar um provedor OAuth com suporte comprovado a RFC 8707/CIMD ou considerar servidor de autorização próprio/consolidado.
+
 ## Riscos e pendências técnicas
 
 - O token interno MCP está em arquivo com modo 0644, segundo o diagnóstico. Avaliar proprietário, grupo, UID/GID dos containers e montagem de secrets antes de restringir permissões; não aplicar chmod 0600 ou 0640 cegamente.
