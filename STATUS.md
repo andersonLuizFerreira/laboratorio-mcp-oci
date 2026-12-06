@@ -172,6 +172,26 @@ Foram conferidas as páginas oficiais atuais da OpenAI, MCP e Supabase.
 
 **Supabase Auth permanece como candidato de protótipo, mas não está aprovado para implantação externa.** Antes de implementar, Codex deve verificar se a versão ativa do Supabase OAuth Server realmente preserva `resource` nos endpoints de autorização e token e se o token emitido contém a audiência canônica exata do MCP. Se não houver suporte, não contornar o requisito com validação permissiva ou audiência genérica; comparar um provedor OAuth com suporte comprovado a RFC 8707/CIMD ou considerar servidor de autorização próprio/consolidado.
 
+
+
+## Decisão de Anderson — opção 1 aprovada (06/12/2026)
+
+Anderson aprovou a realização de um protótipo controlado com Supabase Auth para comprovar o tratamento do parâmetro OAuth `resource` (RFC 8707) e a emissão de um access token com audiência vinculada ao endpoint MCP. A aprovação é limitada a esse protótipo; não autoriza exposição pública do MCP, implantação definitiva, mudanças destrutivas, publicação de segredos ou alteração do fluxo de autenticação web existente.
+
+### Escopo do protótipo
+
+1. Confirmar o projeto Supabase alvo e se o OAuth Server está disponível/habilitável no plano e projeto atuais.
+2. Preferir ambiente/projeto de teste isolado. Não alterar usuários, políticas RLS, tabelas ou autenticação usada por aplicações existentes.
+3. Usar cliente OAuth de teste e redirect URI controlada. Não habilitar DCR publicamente sem avaliar abuso e controles.
+4. Inspecionar o fluxo de autorização e token com o parâmetro `resource` canônico do MCP. Registrar se o parâmetro é aceito, preservado e validado.
+5. Inspecionar claims do JWT sem registrar ou publicar o token: emissor, audiência, expiração, subject e client_id/claims relevantes. Nunca colar tokens, códigos de autorização, refresh tokens ou client secrets em GitHub, logs compartilhados ou mensagens.
+6. Verificar se um Custom Access Token Hook consegue definir a audiência correta para o cliente de teste e se isso atende integralmente aos requisitos do ChatGPT/MCP. Uma audiência fixa só é aceitável para o protótipo de recurso único se a vinculação ao recurso for demonstrada e não houver aceitação de audiência genérica.
+7. Produzir resultado objetivo: aprovado para próxima fase, incompatível, ou inconclusivo. Em caso de falha, interromper e comparar provedores alternativos; não enfraquecer validação.
+8. Não modificar o servidor MCP, Caddy, Compose ou serviços da VM durante a prova de conceito, salvo autorização posterior explícita.
+
+### Próxima tarefa — Codex
+
+Preparar e executar a prova de conceito controlada de Supabase Auth, começando por confirmar o projeto/ambiente de teste e os passos de habilitação. Antes de qualquer alteração no painel ou no projeto Supabase, apresentar a Anderson a lista exata de mudanças necessárias, impacto e possibilidade de reversão. Não ativar o OAuth Server, criar cliente, hook ou usuário sem essa confirmação específica. Depois da autorização e execução, registrar no STATUS.md os endpoints efetivamente observados, comportamento de `resource`, claims relevantes (sem valores secretos), testes, limitações e conclusão. Não expor tokens ou credenciais.
 ## Riscos e pendências técnicas
 
 - O token interno MCP está em arquivo com modo 0644, segundo o diagnóstico. Avaliar proprietário, grupo, UID/GID dos containers e montagem de secrets antes de restringir permissões; não aplicar chmod 0600 ou 0640 cegamente.
