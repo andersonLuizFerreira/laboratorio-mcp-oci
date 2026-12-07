@@ -13,6 +13,8 @@
 
 A página web usa uma credencial de operador configurada por arquivo. As sessões têm validade individual, mas o modelo de dados não associa cada pessoa a um proprietário ou organização. É um cadastro compartilhado.
 
+O frontend usa HTML, JavaScript e o CSS do Bootstrap 5.3.8 via CDN. Após autenticar, chama `GET /pessoas` com os parâmetros padrão. A tela exibe a primeira página de até 20 pessoas. A API aceita paginação explícita para clientes que precisam percorrer todo o cadastro.
+
 ## Modelo relacional
 
 ```mermaid
@@ -70,7 +72,7 @@ sequenceDiagram
     W->>A: POST /pessoas com cookie e CSRF
     A->>B: Busca sessão pelo hash e verifica expiração
     B-->>A: Token CSRF esperado
-    A->>A: Compara CSRF e valida entrada
+    A->>A: Confere CSRF e dados da requisição
     A->>B: INSERT com parâmetros e RETURNING
     B-->>A: ID, nome e telefone
     A-->>W: HTTP 201 e registro criado

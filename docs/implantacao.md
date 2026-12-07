@@ -4,10 +4,12 @@ O procedimento usa Bash em Ubuntu, Docker Engine com Compose v2, Git, OpenSSL, c
 
 ## 1. Rede e código
 
+Execute os comandos no diretório do projeto, salvo indicação em contrário. Antes de prosseguir, confirme que seu usuário consegue executar `docker info` e que o cliente `psql` está disponível.
+
 Na OCI, crie uma VM Ubuntu em sub-rede com IP público e rota para um Internet Gateway. Permita TCP 80 e 443 nas regras de entrada da OCI e do firewall do host. Restrinja SSH à sua origem administrativa. Aponte o registro DNS do seu domínio ao IP público. A VM precisa alcançar o pooler do Supabase, o emissor Auth0 e os serviços de emissão de certificados por suas portas correspondentes.
 
 ```bash
-git clone --branch feature/oauth-mcp https://github.com/andersonLuizFerreira/laboratorio-mcp-oci.git
+git clone --branch main https://github.com/andersonLuizFerreira/laboratorio-mcp-oci.git
 cd laboratorio-mcp-oci
 docker compose version
 umask 077
@@ -46,11 +48,11 @@ Guarde a senha atribuída a `app_laboratorio` em `secrets/app_password`. Defina 
 2. Configure o perfil de compatibilidade do parâmetro OAuth `resource` para que esse identificador selecione a API. O access token precisa conter a URL em `aud` e a permissão em `scope`.
 3. Crie uma aplicação pública do tipo **Native**, com Authorization Code, PKCE S256 e método de autenticação no token endpoint `none`. Autorize o cliente a solicitar acesso delegado à API e habilite a conexão de usuários que contém sua conta de teste.
 4. Cadastre em **Allowed Callback URLs** a URI exata informada pelo ChatGPT durante a configuração do conector. Preserve esquema, domínio e caminho.
-5. Anote o emissor HTTPS com barra final e o Client ID público. Configure-os no arquivo `.env` do próximo passo.
+5. Anote o emissor HTTPS com barra final e o Client ID público. Configure-os no arquivo `.env` da etapa 5.
 
 ## 4. Preparar credenciais de execução
 
-Execute a partir da raiz do clone. Os dois serviços Python usam UID 10001. Os arquivos privados montados devem ser legíveis por esse UID dentro dos containers. Para Docker convencional em Linux, os comandos abaixo atribuem leitura ao grupo 10001. Em instalações com mapeamento de usuários, ajuste para o grupo efetivamente mapeado.
+Execute a partir da raiz do clone. Os dois serviços Python usam UID 10001. A API lê o JSON com usuário e hash ao iniciar. Os dois serviços leem o mesmo segredo interno quando a ferramenta de pessoas é chamada. Os arquivos privados montados devem ser legíveis por esse UID dentro dos containers. Para Docker convencional em Linux, os comandos abaixo atribuem leitura ao grupo 10001. Em instalações com mapeamento de usuários, ajuste para o grupo efetivamente mapeado.
 
 ```bash
 read -rsp 'Senha do papel app_laboratorio: ' db_pass; echo
@@ -112,4 +114,4 @@ docker compose ps
 docker compose exec -T api python -c 'from app.db import conectar; c=conectar(); print(c.execute("select current_user, current_database()").fetchone()); c.close()'
 ```
 
-O serviço API escuta na porta 8000 e a publicação no host usa loopback. MCP escuta em 8001 na rede Docker. Apenas o Caddy publica as portas HTTP e HTTPS nas interfaces externas. A saúde da API habilita a inicialização do proxy. Confirme o banco com a consulta acima e prossiga para [integração e operação](operacao.md).
+O serviço API escuta na porta 8000 e a publicação no host usa loopback. MCP escuta em 8001 na rede Docker. Apenas o Caddy publica as portas HTTP e HTTPS nas interfaces externas. O healthcheck da API condiciona a inicialização do proxy ao primeiro estado saudável. Confirme o banco com a consulta acima e prossiga para [integração e operação](operacao.md).

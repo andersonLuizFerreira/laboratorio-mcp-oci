@@ -17,13 +17,24 @@
 | DELETE /pessoas/{id} | Cookie, CSRF e ID positivo | 200, pessoa excluída |
 | GET /mcp/pessoas | Acesso interno com `X-MCP-Token` | 200, lista de ID e nome |
 
-Exemplo fictício de corpo de criação ou atualização:
+O corpo abaixo serve tanto para cadastrar quanto para atualizar uma pessoa. O ID vem do banco na criação e do caminho na atualização.
 
 ```json
 {"nome":"Pessoa de Teste","telefone":"(00) 00000-0000"}
 ```
 
 Nome aceita de 1 a 150 caracteres e telefone de 1 a 30, após remoção de espaços nas pontas. Os modelos de entrada rejeitam campos extras. A interface guarda o CSRF em memória e o apresenta em `X-CSRF-Token` nas mutações após o login. O cookie `sessao` tem caminho `/`, duração de oito horas, `HttpOnly`, `Secure` e `SameSite=Strict`. O verificador de senha usa pwdlib com suporte a Argon2. O processo admite cinco tentativas de login por janela de 60 segundos, compartilhadas pelos usuários. Ao exceder o limite, responde 429 com `Retry-After`.
+
+### Como interpretar respostas de erro
+
+| HTTP | Significado no contrato web |
+|---|---|
+| 401 | Credenciais de login inválidas ou sessão ausente, expirada ou encerrada |
+| 403 | Cabeçalho de login ausente ou incorreto, falha de CSRF ou credencial interna inválida |
+| 404 | O ID positivo solicitado não corresponde a uma pessoa |
+| 422 | Parâmetro, tamanho, campo obrigatório ou estrutura do corpo inválidos |
+| 429 | Limite de tentativas atingido na janela de login |
+| 503 | Falha de acesso ao banco ou à credencial interna necessária à consulta |
 
 ## Contrato das ferramentas
 

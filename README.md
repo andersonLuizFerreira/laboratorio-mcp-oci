@@ -18,6 +18,10 @@ flowchart TD
     API -->|SQL com TLS| DB[(PostgreSQL no Supabase)]
 ```
 
+## Como explorar o projeto
+
+Para estudar o desenho do sistema, acompanhe o caminho de uma leitura no diagrama e compare com a escrita de uma pessoa no capítulo de arquitetura. Para executar uma cópia, comece pela implantação e termine com o teste de leitura cruzada. Esse teste confirma que o registro criado no navegador chega ao ChatGPT com os campos previstos pelo contrato MCP.
+
 ## Leitura do manual
 
 | Para entender ou executar | Capítulo |

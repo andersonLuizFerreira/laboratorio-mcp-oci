@@ -26,12 +26,11 @@ Este repositório apresenta o cadastro web e o Laboratório MCP WEB de Anderson 
 
 ## Fluxo Git
 
-- main: versão de referência preservada.
-- feature/oauth-mcp: desenvolvimento da integração OAuth até validação e revisão.
+- A branch `main` reúne a aplicação e seu manual. Use branches de trabalho para mudanças que precisem de revisão.
 - Antes de escrever: verificar git status, branch atual e commits remotos; usar git fetch e sincronizar sem descartar alterações locais. Quando a árvore estiver limpa e o avanço for compatível, preferir git pull --ff-only.
 - Fazer commits pequenos, descritivos e coerentes. Não usar force push, reset destrutivo ou reescrever histórico sem autorização explícita.
-- Não mesclar a feature em main sem revisão dos testes e aprovação de Anderson.
-- Mudanças compartilhadas de documentação podem ser incorporadas à main de forma coordenada; sincronizar a feature sem sobrescrever o trabalho existente.
+- Antes de incorporar mudanças funcionais à `main`, revisar os testes e obter aprovação de Anderson.
+- Coordenar mudanças de documentação com o código a que se referem.
 
 ## Segurança obrigatória
 
