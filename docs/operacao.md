@@ -108,3 +108,42 @@ node database/tests/test_agenda_pglite.mjs
 
 O ensaio PGlite não valida o acesso ao pooler, o Auth0, as permissões do
 workspace do ChatGPT ou a concorrência entre conexões independentes.
+
+## Autorizar escrita na agenda pelo Auth0
+
+A audiência OAuth é a URL HTTPS do recurso MCP, incluindo o caminho `/mcp`.
+A API do Auth0 registrada para essa audiência deve definir exatamente os
+escopos usados pela aplicação:
+
+| Escopo | Ferramentas |
+|---|---|
+| `mcp:read` | `verificar_api`, `listar_pessoas`, `buscar_contatos` |
+| `mcp:read` e `mcp:write` | `cadastrar_contato`, `editar_contato` |
+
+Não há escopo nem ferramenta de exclusão. Nas declarações de ferramentas,
+`securitySchemes` informa ao cliente quais permissões pedir. A autorização
+continua sendo verificada pelo servidor, inclusive quando o cliente não usa
+esses metadados. Uma sessão de leitura que tenta escrever recebe um desafio
+OAuth sem chamar a API interna.
+
+1. Em **Applications → APIs**, abra a API pelo identificador com `/mcp`.
+   Em **Permissions**, mantenha `mcp:read` e adicione `mcp:write` para
+   cadastrar e editar contatos. O anúncio do escopo no servidor não cria
+   a permissão no Auth0.
+2. Em **Application Access**, limite o acesso delegado pelo usuário a
+   clientes autorizados. Preserve as concessões de leitura existentes.
+   Autorize `mcp:write` somente no cliente de teste; não habilite acesso
+   anônimo nem por credenciais da aplicação.
+3. Use RBAC para que só o usuário de teste possa obter escrita. Antes de
+   ativá-lo em uma API existente, confira que todos os usuários autorizados
+   já têm a permissão de leitura necessária. O servidor usa o campo OAuth
+   `scope` do token, não o campo opcional `permissions`.
+4. Depois de publicar a revisão do MCP, atualize a lista de ferramentas no
+   plugin e renove a conexão OAuth. Em um cliente autenticado, teste busca por
+   nome e telefone, cadastro, edição e recusa de duplicatas com dados
+   fictícios. Repita a tentativa de escrita com uma sessão só de leitura,
+   confira que ela é recusada antes de gravar e que não há exclusão no
+   catálogo. Registre evidências sem tokens nem contatos no `STATUS.md`.
+
+Referências: [autorização de aplicações no Auth0](https://auth0.com/docs/get-started/applications/application-access-to-apis-client-grants)
+e [autenticação de plugins do ChatGPT](https://developers.openai.com/plugins/build/auth).
