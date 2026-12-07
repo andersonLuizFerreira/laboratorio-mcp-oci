@@ -39,3 +39,14 @@ Aguardando revisão da limpeza seletiva e da migração em transação única. N
 Após a limpeza manual informada pelo responsável, uma consulta ao Supabase confirmou que `public.pessoas` estava vazia. Foi aplicada a migração 003 do commit `6e93651a6028ca37acc1967371e9ea69eade153e`, com limite de espera pelo bloqueio e bloqueio transacional da tabela. A consulta posterior confirmou a restrição de telefone validada e os dois índices únicos válidos.
 
 Para este laboratório, foi acordado usar um único segredo para as duas montagens internas. O OAuth externo mantém `mcp:read` e `mcp:write` distintos. A configuração efetiva na VM, a delegação no Auth0, o rebuild e os testes do cliente e do ChatGPT permanecem pendentes.
+
+## Publicação de API e MCP na VM
+
+A revisão `6e93651a6028ca37acc1967371e9ea69eade153e` está no checkout ativo. Somente API e MCP foram reconstruídos. A revisão anterior `829ccd542e174b70e5a03651459c1f16338fb17c` e as imagens em uso antes da troca foram preservadas com tags de reversão. A primeira tentativa falhou no healthcheck da API porque o código copiado para a imagem estava ilegível para o usuário do container. O rollback restaurou a revisão e as imagens anteriores. A publicação seguinte passou após corrigir as permissões dos arquivos de código. Caddy e volumes foram preservados. Não houve nova limpeza nem reaplicação da migração.
+
+O Compose passou em `config --quiet` com o override local `compose.agenda-local.yaml`, que deve permanecer por último na lista de arquivos do Compose para reproduzir esta configuração. As duas montagens foram verificadas nos containers sem imprimir o segredo. Como compartilham a mesma credencial, elas **não separam privilégios dentro da rede Docker**. No MCP, `mcp:read` e `mcp:write` permanecem distintos. A API ficou saudável. As rotas internas testadas retornaram 404 pelo proxy público, o MCP sem token retornou 401 e os metadados OAuth e a rota pública de saúde retornaram 200.
+
+- **Cliente MCP em teste isolado:** 16 testes passaram com OAuth e FastAPI simulados. A suíte cobre o fluxo da agenda, escrita negada a token de leitura e catálogo sem exclusão. Isso não comprova o comportamento com tokens reais do Auth0.
+- **FastAPI em teste isolado:** a tentativa com a imagem de produção parou na importação dos testes por falta de `httpx2`. Os três testes anteriores permanecem evidência da revisão, não desta execução.
+- **Conector Laboratório MCP WEB:** saúde e listagem responderam. A sessão ainda expõe apenas essas duas ferramentas. A atualização do catálogo e a aceitação da agenda pelo ChatGPT permanecem pendentes.
+- **Auth0 e cliente MCP autenticado:** falta confirmar acesso administrativo ao tenant e o par usuário/cliente de teste autorizado, delegar `mcp:write` somente a esse par e renovar o consentimento. Falta repetir o fluxo com um token real de leitura e outro de leitura e escrita. A aceitação de ponta a ponta permanece pendente.
