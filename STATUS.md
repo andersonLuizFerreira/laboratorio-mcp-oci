@@ -69,3 +69,7 @@ O código em `main` registra `buscar_contatos`. O catálogo observado no ChatGPT
 Em 07/12, um cliente local concluiu o fluxo de autorização do Auth0 com `mcp:read` e consultou o endpoint público por HTTPS (porta 443), via Streamable HTTP. O `tools/list` anunciou `verificar_api`, `listar_pessoas`, `buscar_contatos`, `cadastrar_contato` e `editar_contato`. O catálogo não ofereceu exclusão. A chamada a `buscar_contatos` por nome retornou um registro fictício com ID, nome e telefone; os valores não são publicados.
 
 O catálogo disponibilizado pela instalação do Laboratório MCP WEB nesta sessão continua limitado a saúde e listagem. O teste direto confirma a busca no servidor, não no ChatGPT. Nenhum contato foi alterado e não houve teste de mutação ou de busca por telefone nesta sessão.
+
+## Leitura validada no Laboratório MCP WEB
+
+Em uma nova sessão do ChatGPT, o catálogo do app passou a expor `buscar_contatos`, `cadastrar_contato` e `editar_contato`, além das duas ferramentas anteriores. A consulta pelo nome de teste e a consulta inversa pelo telefone, normalizado para dígitos, retornaram o mesmo registro fictício com ID, nome e telefone. O catálogo não ofereceu exclusão. Não houve escrita nesta etapa; cadastro, edição, duplicatas e o bloqueio de escrita para um usuário de leitura ainda precisam ser validados com OAuth real.
