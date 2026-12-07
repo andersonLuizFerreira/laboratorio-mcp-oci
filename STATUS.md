@@ -13,18 +13,17 @@ sem números de telefone.
 | Contratos FastAPI | `cd backend && python -m unittest discover -s tests -v`; PostgreSQL simulado | 3 testes passaram |
 | Migração 003 | [Teste descartável com PGlite](database/tests/test_agenda_pglite.mjs); dados fictícios | Unicidade, aborto transacional, preservação dos registros, busca e edição parcial confirmados |
 | Dependências Python | `python -m pip check` | Sem dependências quebradas |
-| PostgreSQL/Supabase externo, Auth0, Docker na VM e ChatGPT Web | Ensaio de implantação e aceitação do conector | Pendente |
+| PostgreSQL/Supabase externo, Auth0, Docker na VM e ChatGPT Web | [Aceitação no conector implantado](#aceitação-da-agenda-no-conector-implantado) | Confirmada em 07/12/2026 |
 
 A suíte MCP verifica leitura com `mcp:read`, bloqueio de escrita sem
 `mcp:write`, operações autorizadas de cadastro e edição e catálogo sem
 exclusão. O teste PGlite executa o SQL em um motor PostgreSQL isolado; não
 substitui os testes de concorrência com conexões independentes nem a
 homologação com o Supabase. A API preservou os contratos de sessão existentes;
-a aceitação pelo navegador ainda deve ser repetida.
+a aceitação do conector implantado está registrada ao final desta página.
 
 Para repetir os testes e validar o conector com dados de demonstração, siga
-o [manual de operação](docs/operacao.md). Não implante até registrar a
-homologação e confirmar o procedimento de reversão.
+o [manual de operação](docs/operacao.md). Em novas publicações, registre a homologação e confirme o procedimento de reversão.
 
 ## Diagnóstico de implantação — 2026-12-07
 
@@ -95,3 +94,13 @@ No Auth0, os escopos `mcp:read` e `mcp:write` foram concedidos de forma delegada
 ## Cadastro homologado no ChatGPT
 
 Em 07/12/2026, após atualizar o catálogo do Laboratório MCP WEB, o primeiro cadastro ainda retornou escopo insuficiente. O novo consentimento OAuth solicitou explicitamente `mcp:write`. Depois da reconexão, consultas prévias por nome e telefone confirmaram a ausência do contato fictício. A chamada de cadastro criou o registro, e as duas consultas seguintes retornaram o mesmo ID, nome e telefone. Nenhum dado do contato ou credencial foi publicado aqui. A homologação confirma cadastro e busca nos dois sentidos; edição e rejeição de duplicatas não foram exercitadas nesta sessão.
+
+## Aceitação da agenda no conector implantado
+
+- **Cadastro e busca:** confirmados no Laboratório MCP WEB no ChatGPT após renovar a autorização com `mcp:write`. Busca por nome e por telefone retornou o mesmo registro fictício.
+- **Edição:** confirmada em um registro de teste separado. O nome mudou e as buscas seguintes preservaram o ID e o telefone.
+- **Duplicatas:** tentativas com somente o nome repetido e somente o telefone repetido foram recusadas. As buscas confirmaram que não surgiram registros extras nem houve alteração do original. Nesta interface a recusa aparece como `INVALID_ARGUMENT`, sem mensagem específica de duplicata.
+- **Somente leitura:** antes da renovação, a busca funcionou, mas o cadastro exigiu `mcp:write` e não gravou. Após a concessão, o mesmo cadastro foi aceito.
+- **Exclusão:** o catálogo autenticado do servidor e o catálogo do ChatGPT não expõem nenhuma ferramenta de exclusão.
+
+A saúde do serviço e a revisão implantada foram verificadas durante a publicação. Os ensaios usaram registros fictícios; nenhum valor de contato ou credencial foi incluído no relatório.
