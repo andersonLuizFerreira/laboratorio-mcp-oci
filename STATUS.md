@@ -25,3 +25,11 @@ a aceitação pelo navegador ainda deve ser repetida.
 Para repetir os testes e validar o conector com dados de demonstração, siga
 o [manual de operação](docs/operacao.md). Não implante até registrar a
 homologação e confirmar o procedimento de reversão.
+
+## Diagnóstico de implantação — 2026-12-07
+
+O commit `6e93651a6028ca37acc1967371e9ea69eade153e` foi obtido na VM via GitHub. O checkout permaneceu em `829ccd542e174b70e5a03651459c1f16338fb17c`. Os três containers estavam ativos e a API reportou saúde no Docker.
+
+A consulta somente de leitura ao banco em uso encontrou zero grupos de nomes duplicados, um grupo de quatro registros com telefone normalizado duplicado e zero telefones sem dígitos. A consulta administrativa confirmou que `postgres` é proprietário de `public.pessoas` e que o catálogo não registra chaves estrangeiras apontando para a tabela nem gatilhos de usuário ativos nela.
+
+Aguardando revisão da limpeza seletiva e da migração em transação única. Nenhuma exclusão, migração, reconstrução de imagem ou validação pelo conector foi executada nesta etapa.
