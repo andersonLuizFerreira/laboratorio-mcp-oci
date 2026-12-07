@@ -91,3 +91,7 @@ A primeira tentativa parou antes do rebuild devido às permissões do arquivo no
 ## Concessão de escrita e renovação da conexão
 
 No Auth0, os escopos `mcp:read` e `mcp:write` foram concedidos de forma delegada ao aplicativo de teste e atribuídos diretamente à conta usada no ensaio. Os demais aplicativos e o acesso anônimo ficaram sem concessões para essa API. A sessão antiga do ChatGPT retornou `UNAUTHORIZED` com indicação de escopo insuficiente e solicitação para autenticar novamente. O cadastro não foi gravado. A reconexão com novo consentimento e a prova de escrita continuam pendentes.
+
+## Cadastro homologado no ChatGPT
+
+Em 07/12/2026, após atualizar o catálogo do Laboratório MCP WEB, o primeiro cadastro ainda retornou escopo insuficiente. O novo consentimento OAuth solicitou explicitamente `mcp:write`. Depois da reconexão, consultas prévias por nome e telefone confirmaram a ausência do contato fictício. A chamada de cadastro criou o registro, e as duas consultas seguintes retornaram o mesmo ID, nome e telefone. Nenhum dado do contato ou credencial foi publicado aqui. A homologação confirma cadastro e busca nos dois sentidos; edição e rejeição de duplicatas não foram exercitadas nesta sessão.
