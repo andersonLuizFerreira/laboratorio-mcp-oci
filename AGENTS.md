@@ -75,3 +75,21 @@ Servidor MCP acessível via HTTPS com autenticação OAuth adequada; cliente ext
 4. Implementar e testar nesta branch, sem modificar `main`, a VM, o Supabase real ou a configuração do Auth0. Testar busca por nome e por telefone, registro inexistente, lista de nomes correspondentes, cadastro, edição parcial, conflito de nome e telefone, isolamento de escopos e ausência de exclusão no catálogo de ferramentas. Validar o fluxo pelo transporte MCP local e preservar os testes anteriores. Se houver PostgreSQL de teste, validar a migração e a unicidade nele.
 5. Atualizar a documentação para o estado entregue, incluindo instalação, escopos, aceitação pelo ChatGPT e reversão. Em `STATUS.md`, registrar SHA da revisão de código testada, ambiente, comandos, resultados esperados e observados, falhas, limitações e próximos passos. Distinguir testes locais com dublês, PostgreSQL de teste, homologação no ChatGPT e produção. Não incluir segredos, contatos, dados da VM ou saídas brutas com dados identificáveis.
 6. Entregar a branch para revisão. O teste pela experiência real do ChatGPT em homologação, verificação da compatibilidade do cliente com ferramentas de escrita e plano de reversão são condições para avançar à produção.
+
+## Homologação de leitura da agenda após a PR #2
+
+Execute estes dois testes de aceitação na revisão implantada, com um cliente MCP
+compatível em Streamable HTTP pelo endpoint HTTPS público `/mcp` (porta 443)
+e uma sessão OAuth autorizada para `mcp:read`:
+
+1. Execute `tools/list` e registre os nomes das ferramentas anunciadas. Confirme
+   se `buscar_contatos` aparece no servidor.
+2. Se disponível, chame `buscar_contatos` com o nome do contato fictício já
+   cadastrado e confirme o retorno de ID, nome e telefone. Compare com o catálogo
+   do Laboratório MCP WEB e repita a consulta pelo ChatGPT, se a ferramenta estiver
+   disponível lá. Distinga os resultados do servidor e do ChatGPT.
+
+Registre a revisão, os resultados e qualquer bloqueio no `STATUS.md`. Não registre
+os valores dos contatos, tokens ou segredos. Não altere banco, Docker, Auth0,
+escopos ou plugin para executar estes testes; se o login depender de uma ação do
+responsável, indique somente qual etapa precisa ser concluída.
