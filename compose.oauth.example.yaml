@@ -5,3 +5,4 @@ services:
       MCP_OAUTH_RESOURCE: "${MCP_OAUTH_RESOURCE:?informe a URL canônica do MCP}"
       MCP_OAUTH_CLIENT_IDS: "${MCP_OAUTH_CLIENT_IDS:?informe os clientes OAuth autorizados}"
       MCP_OAUTH_SCOPE: "${MCP_OAUTH_SCOPE:-mcp:read}"
+      MCP_OAUTH_WRITE_SCOPE: "${MCP_OAUTH_WRITE_SCOPE:-mcp:write}"

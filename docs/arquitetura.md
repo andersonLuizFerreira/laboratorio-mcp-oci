@@ -5,7 +5,7 @@
 | Ator ou requisito | Decisão de implementação | Consequência observável |
 |---|---|---|
 | Operador mantém um cadastro | HTML e JavaScript servidos pelo FastAPI, sob a mesma origem | O navegador recupera a sessão ao recarregar a página |
-| ChatGPT consulta o cadastro | Duas ferramentas MCP de leitura | A lista expõe somente ID e nome |
+| ChatGPT mantém uma agenda | Três ferramentas de leitura e duas mutações com escopo adicional | Busca expõe ID, nome e telefone; escrita exige `mcp:write` |
 | Persistência compartilhada | A API concentra o acesso SQL ao Supabase | Cada alteração confirmada pode ser lida pelos dois clientes |
 | Acesso externo | Caddy termina HTTPS e escolhe o upstream pelo caminho | API e MCP comunicam-se por nomes de serviço na rede Docker |
 | Autorização delegada | Auth0 autentica o usuário e emite o access token | O servidor MCP verifica o JWT antes da operação |
@@ -23,6 +23,8 @@ erDiagram
         bigint id PK
         varchar nome
         varchar telefone
+        varchar nome_normalizado UK
+        varchar telefone_normalizado UK
     }
     SESSOES {
         text token_hash PK
@@ -79,3 +81,8 @@ sequenceDiagram
 ```
 
 A API abre conexões com timeout de cinco segundos. Os blocos de contexto do Psycopg delimitam transações e liberam a conexão. As listagens ordenam por ID antes de aplicar limite e deslocamento. Em um cadastro alterado entre requisições, páginas por deslocamento podem mudar de composição.
+A agenda conserva nome e telefone como informados e mantém colunas
+normalizadas para garantir unicidade também sob cadastros simultâneos. O nome
+normalizado usa caixa minúscula; o telefone normalizado contém somente dígitos,
+sem inferir DDI. A migração recusa duplicatas preexistentes em vez de apagar,
+mesclar ou escolher registros.

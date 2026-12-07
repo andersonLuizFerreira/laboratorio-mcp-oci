@@ -31,7 +31,8 @@ class OAuthConfig:
     issuer: str
     resource: str
     client_ids: frozenset[str]
-    scope: str = "mcp:read"
+    read_scope: str = "mcp:read"
+    write_scope: str = "mcp:write"
 
     @property
     def jwks_url(self) -> str:
@@ -46,7 +47,8 @@ class OAuthConfig:
             issuer=os.getenv("MCP_OAUTH_ISSUER", ""),
             resource=os.getenv("MCP_OAUTH_RESOURCE", ""),
             client_ids=clients,
-            scope=os.getenv("MCP_OAUTH_SCOPE", "mcp:read"),
+            read_scope=os.getenv("MCP_OAUTH_SCOPE", "mcp:read"),
+            write_scope=os.getenv("MCP_OAUTH_WRITE_SCOPE", "mcp:write"),
         )
         config.validate()
         return config
@@ -58,8 +60,10 @@ class OAuthConfig:
             raise ValueError("MCP_OAUTH_RESOURCE deve identificar o endpoint /mcp")
         if not self.client_ids or any(not item or any(c.isspace() for c in item) for item in self.client_ids):
             raise ValueError("MCP_OAUTH_CLIENT_IDS deve listar clientes autorizados")
-        if self.scope != "mcp:read":
-            raise ValueError("O escopo permitido neste laboratório é mcp:read")
+        if self.read_scope != "mcp:read":
+            raise ValueError("O escopo de leitura deve ser mcp:read")
+        if self.write_scope != "mcp:write":
+            raise ValueError("O escopo de escrita deve ser mcp:write")
 
 
 class Auth0TokenVerifier:

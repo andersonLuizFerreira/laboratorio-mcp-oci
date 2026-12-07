@@ -13,6 +13,7 @@ services:
       - app_password
       - auth_credentials
       - mcp_api_token
+      - mcp_api_write_token
     healthcheck:
       test:
         - CMD
@@ -51,13 +52,16 @@ services:
   mcp:
     secrets:
       - mcp_api_token
+      - mcp_api_write_token
 
 secrets:
   auth_credentials:
     file: ./secrets/auth_credentials
   mcp_api_token:
     file: /home/ubuntu/.config/laboratorio-mcp/mcp/api_token
-    
+  mcp_api_write_token:
+    file: /home/ubuntu/.config/laboratorio-mcp/mcp/api_write_token
+
 volumes:
   caddy_data:
   caddy_config:

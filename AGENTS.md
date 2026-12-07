@@ -17,10 +17,10 @@ Este repositório apresenta o cadastro web e o Laboratório MCP WEB de Anderson 
 ## Arquitetura de referência
 
 - Ubuntu na Oracle Cloud, Docker Compose, Caddy, FastAPI (Python), frontend HTML/JavaScript e PostgreSQL no Supabase.
-- Servidor MCP em mcp_server/server.py, com Streamable HTTP e ferramentas verificar_api e listar_pessoas.
+- Servidor MCP em mcp_server/server.py com Streamable HTTP, saúde, listagem, busca, cadastro e edição. Não há exclusão via MCP.
 - Integração interna MCP → FastAPI via X-MCP-Token; a rota GET /mcp/pessoas devolve apenas id e nome.
 - Interface humana → FastAPI via sessão/cookie e proteção CSRF.
-- O ChatGPT acessa o MCP por HTTPS e OAuth. Confirme o comportamento das duas ferramentas após alterações no transporte ou na autorização.
+- O ChatGPT acessa o MCP por HTTPS e OAuth. Confirme o comportamento de todas as ferramentas após alterações no transporte ou na autorização.
 - Manter separados o token interno da API, a autenticação web e o OAuth do cliente externo. Não expor a API ou o banco diretamente para viabilizar MCP.
 - Verificar versões instaladas e documentação oficial do SDK MCP e da OpenAI antes de escolher bibliotecas, interfaces ou requisitos de OAuth. Priorizar implementação consolidada, Authorization Code com PKCE S256, descoberta de metadados, validação de emissor, audiência/recurso, expiração e escopos conforme requisitos aplicáveis. Não implementar criptografia própria nem publicar uma rota MCP desprotegida.
 
@@ -37,7 +37,7 @@ Este repositório apresenta o cadastro web e o Laboratório MCP WEB de Anderson 
 - Nunca versionar ou revelar .env reais, secrets/, tokens, client secrets, senhas, hashes de credenciais reais, cookies, chaves privadas, dumps ou dados pessoais.
 - Usar exemplos fictícios e arquivos locais de segredo com permissões adequadas. Não imprimir valores de credenciais em respostas, logs ou comandos compartilhados.
 - Revisar diff e arquivos staged antes de commit/push. .gitignore não protege conteúdo já versionado.
-- Preservar o princípio do menor privilégio. MCP permanece somente leitura enquanto o responsável não aprovar alteração de escopo.
+- Preservar o princípio do menor privilégio. A leitura exige mcp:read. Somente cadastro e edição podem usar mcp:write, delegado separadamente e verificado a cada chamada.
 - Não abrir portas internas publicamente, desativar TLS ou contornar validações de OAuth para obter um teste aparentemente bem-sucedido.
 - Não excluir VM, banco Supabase, volumes, dados ou recursos compartilhados; não executar prune indiscriminado ou migrações destrutivas sem autorização específica.
 - Se for detectada exposição de credencial, comunicar o problema sem reproduzir o valor e recomendar revogação/rotação.
@@ -64,3 +64,14 @@ Este repositório apresenta o cadastro web e o Laboratório MCP WEB de Anderson 
 ## Critério de conclusão do laboratório
 
 Servidor MCP acessível via HTTPS com autenticação OAuth adequada; cliente externo autenticado; execução comprovada das ferramentas de consulta com dados de teste; documentação e histórico atualizados; revisão de segurança registrada. O encerramento dos serviços e a reutilização da VM constituem uma etapa posterior, condicionada à autorização de Anderson.
+
+## Entrega em andamento: agenda telefônica pelo MCP
+
+**Escopo.** Visão de portfólio: acessar e manter uma agenda telefônica pelo ChatGPT. A implementação fica nesta branch, sujeita a revisão antes da integração e da implantação. As instruções de operação geral continuam válidas; a autorização do responsável amplia somente o escopo de escrita descrito abaixo.
+
+1. Implementar busca por nome e busca por telefone, retornando ID, nome e telefone dos contatos encontrados. Não escolher silenciosamente entre vários resultados. Usar comparação de nome sem distinção entre maiúsculas e minúsculas e telefone por dígitos, sem adivinhar DDI. Preservar a listagem paginada atual como resumo e a verificação da API.
+2. Implementar cadastro e edição explícita por ID (nome, telefone ou ambos). Se nome ou telefone normalizado já pertencer a um registro, devolver conflito e orientar consulta e confirmação de edição, sem sobrescrever ou juntar registros. Garantir a unicidade no PostgreSQL também com cadastros simultâneos. A migração deve parar se encontrar duplicatas existentes e não deve apagar, mesclar nem reescrever registros.
+3. Não disponibilizar exclusão pelo MCP. Manter a autenticação web, OAuth externo e API interna separados. Exigir um escopo adicional de escrita nas duas ferramentas de mutação, verificá-lo no contexto autenticado de cada chamada e manter o token apenas de leitura sem permissão de escrita. Proteger rotas internas, não registrar telefone, payload de contato nem tokens nos logs. Usar dados fictícios nos testes e exemplos.
+4. Implementar e testar nesta branch, sem modificar `main`, a VM, o Supabase real ou a configuração do Auth0. Testar busca por nome e por telefone, registro inexistente, lista de nomes correspondentes, cadastro, edição parcial, conflito de nome e telefone, isolamento de escopos e ausência de exclusão no catálogo de ferramentas. Validar o fluxo pelo transporte MCP local e preservar os testes anteriores. Se houver PostgreSQL de teste, validar a migração e a unicidade nele.
+5. Atualizar a documentação para o estado entregue, incluindo instalação, escopos, aceitação pelo ChatGPT e reversão. Em `STATUS.md`, registrar SHA da revisão de código testada, ambiente, comandos, resultados esperados e observados, falhas, limitações e próximos passos. Distinguir testes locais com dublês, PostgreSQL de teste, homologação no ChatGPT e produção. Não incluir segredos, contatos, dados da VM ou saídas brutas com dados identificáveis.
+6. Entregar a branch para revisão. O teste pela experiência real do ChatGPT em homologação, verificação da compatibilidade do cliente com ferramentas de escrita e plano de reversão são condições para avançar à produção.

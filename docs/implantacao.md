@@ -37,6 +37,7 @@ sed 's/ON DATABASE laboratorio/ON DATABASE postgres/' \
 psql -W -v ON_ERROR_STOP=1 -f secrets/000-role.sql
 psql -W -v ON_ERROR_STOP=1 -f database/migrations/001_criar_sessoes.sql
 psql -W -v ON_ERROR_STOP=1 -f database/migrations/002_criar_pessoas.sql
+psql -W -v ON_ERROR_STOP=1 -f database/migrations/003_agenda_unicidade.sql
 psql -W -c '\password app_laboratorio'
 ```
 
@@ -44,7 +45,7 @@ Guarde a senha atribuída a `app_laboratorio` em `secrets/app_password`. Defina 
 
 ## 3. Configurar o Auth0
 
-1. Crie uma API no tenant, com identificador igual à URL externa completa, por exemplo `https://lab.exemplo.org/mcp`. Escolha assinatura RS256 e defina a permissão `mcp:read`.
+1. Crie uma API no tenant, com identificador igual à URL externa completa, por exemplo `https://lab.exemplo.org/mcp`. Escolha assinatura RS256 e defina as permissões `mcp:read` e `mcp:write`.
 2. Configure o perfil de compatibilidade do parâmetro OAuth `resource` para que esse identificador selecione a API. O access token precisa conter a URL em `aud` e a permissão em `scope`.
 3. Crie uma aplicação pública do tipo **Native**, com Authorization Code, PKCE S256 e método de autenticação no token endpoint `none`. Autorize o cliente a solicitar acesso delegado à API e habilite a conexão de usuários que contém sua conta de teste.
 4. Cadastre em **Allowed Callback URLs** a URI exata informada pelo ChatGPT durante a configuração do conector. Preserve esquema, domínio e caminho.
@@ -59,12 +60,13 @@ read -rsp 'Senha do papel app_laboratorio: ' db_pass; echo
 printf '%s' "$db_pass" > secrets/app_password
 unset db_pass
 openssl rand -hex 32 > secrets/mcp_api_token
+openssl rand -hex 32 > secrets/mcp_api_write_token
 docker build -t laboratorio-api-setup ./backend
 docker run --rm -it --user "$(id -u):$(id -g)" \
   -v "$PWD/secrets:/config" laboratorio-api-setup \
   python -c 'import getpass,json; from pathlib import Path; from pwdlib import PasswordHash; u=input("Usuário web: "); p=getpass.getpass("Senha web: "); assert u and p; Path("/config/auth_credentials").write_text(json.dumps({"usuario":u,"senha_hash":PasswordHash.recommended().hash(p)}))'
-sudo chgrp 10001 secrets/{app_password,auth_credentials,mcp_api_token,supabase-ca.crt}
-chmod 0640 secrets/{app_password,auth_credentials,mcp_api_token,supabase-ca.crt}
+sudo chgrp 10001 secrets/{app_password,auth_credentials,mcp_api_token,mcp_api_write_token,supabase-ca.crt}
+chmod 0640 secrets/{app_password,auth_credentials,mcp_api_token,mcp_api_write_token,supabase-ca.crt}
 ```
 
 ## 5. Completar a configuração do Compose
@@ -89,6 +91,8 @@ secrets:
     file: ./secrets/app_password
   mcp_api_token:
     file: ./secrets/mcp_api_token
+  mcp_api_write_token:
+    file: ./secrets/mcp_api_write_token
   supabase_ca:
     file: ./secrets/supabase-ca.crt
 ```
@@ -105,6 +109,7 @@ MCP_OAUTH_ISSUER=https://seu-tenant.auth0.com/
 MCP_OAUTH_RESOURCE=https://lab.exemplo.org/mcp
 MCP_OAUTH_CLIENT_IDS=seu-client-id-publico
 MCP_OAUTH_SCOPE=mcp:read
+MCP_OAUTH_WRITE_SCOPE=mcp:write
 ```
 
 ```bash
@@ -115,3 +120,13 @@ docker compose exec -T api python -c 'from app.db import conectar; c=conectar();
 ```
 
 O serviço API escuta na porta 8000 e a publicação no host usa loopback. MCP escuta em 8001 na rede Docker. Apenas o Caddy publica as portas HTTP e HTTPS nas interfaces externas. O healthcheck da API condiciona a inicialização do proxy ao primeiro estado saudável. Confirme o banco com a consulta acima e prossiga para [integração e operação](operacao.md).
+
+Antes de aplicar a migração 003 em ambiente existente, faça uma cópia
+recuperável e execute consultas de diagnóstico para nomes e telefones
+normalizados duplicados. A migração aborta integralmente ao encontrar qualquer
+duplicata; resoluções de dados exigem decisão manual do responsável.
+
+Para reversão antes de produção, restaure a revisão anterior dos serviços e o
+backup do banco. Não remova isoladamente a restrição ou os índices enquanto código
+novo puder estar ativo. Em homologação descartável, também é possível restaurar
+o banco integralmente a partir do backup anterior à migração.

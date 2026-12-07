@@ -16,6 +16,9 @@
 | PUT /pessoas/{id} | Cookie, CSRF, ID positivo, nome e telefone | 200, pessoa atualizada |
 | DELETE /pessoas/{id} | Cookie, CSRF e ID positivo | 200, pessoa excluída |
 | GET /mcp/pessoas | Acesso interno com `X-MCP-Token` | 200, lista de ID e nome |
+| GET /mcp/contatos/busca | `X-MCP-Token`, exatamente um de nome ou telefone | 200, lista de contatos |
+| POST /mcp/contatos | Credencial interna exclusiva de escrita | 201, contato criado |
+| PATCH /mcp/contatos/{id} | Credencial interna exclusiva de escrita, ID e ao menos um campo | 200, contato editado |
 
 O corpo abaixo serve tanto para cadastrar quanto para atualizar uma pessoa. O ID vem do banco na criação e do caminho na atualização.
 
@@ -42,8 +45,22 @@ Nome aceita de 1 a 150 caracteres e telefone de 1 a 30, após remoção de espa�
 |---|---|---|
 | `verificar_api` | `{}` | `{"status":"ok"}`, obtido de `GET /health` |
 | `listar_pessoas` | `{"limite":20,"offset":0}` por padrão | Lista de objetos como `{"id":1,"nome":"Pessoa de Teste"}` |
+| `buscar_contatos` | Exatamente um de `nome` ou `telefone` | Até 20 contatos correspondentes, com ID, nome e telefone |
+| `cadastrar_contato` | `nome` e `telefone`; exige `mcp:write` | Contato criado ou conflito |
+| `editar_contato` | ID e ao menos um de `nome` ou `telefone`; exige `mcp:write` | Contato alterado ou conflito |
 
 `limite` aceita 1 a 100. `offset` começa em zero. Para percorrer os dados, some ao deslocamento o número de itens lidos e encerre quando uma página trouxer menos itens que o limite. A ferramenta de saúde faz uma chamada à API com timeout de três segundos. A de pessoas usa dez segundos e lê o token de serviço do arquivo montado. O SQL interno já seleciona somente as duas colunas expostas.
+
+A busca por nome procura o trecho informado sem diferenciar maiúsculas e
+minúsculas. A busca por telefone mantém somente os dígitos do argumento e do
+valor armazenado; ela não acrescenta nem adivinha DDI. Uma busca pode devolver
+zero, um ou vários itens, e o cliente não deve escolher silenciosamente entre
+vários resultados. Nome e telefone normalizados são únicos no PostgreSQL. Um
+conflito responde HTTP 409 e orienta uma consulta seguida de edição por ID.
+
+Não há ferramenta MCP de exclusão. O token interno de leitura não é aceito nas
+rotas internas de escrita. Além dessa separação, cada ferramenta de mutação
+verifica `mcp:write` no access token da chamada.
 
 ## UML de sequência da autorização
 
@@ -71,4 +88,4 @@ sequenceDiagram
 
 O token OAuth autoriza o transporte MCP. O cookie autoriza o navegador. A credencial compartilhada entre serviços autoriza a rota interna de pessoas. A API nunca precisa receber o JWT do usuário do ChatGPT. O SDK publica os metadados em `/.well-known/oauth-protected-resource/mcp`. O Caddy encaminha esse caminho e o caminho exato `/mcp` ao serviço MCP e devolve 404 para os caminhos internos bloqueados.
 
-O verificador exige RS256, chave RSA de pelo menos 2048 bits, emissor canônico, audiência contendo a URL do recurso, expiração e sujeito válido. O cliente de `azp` ou `client_id` precisa constar na lista permitida. Quando ambos existem, devem coincidir. O SDK exige `mcp:read`. O cache de chaves dura até cinco minutos e limita novas buscas a uma por intervalo de 15 segundos. Uma falha de rede não estende a validade das chaves.
+O verificador exige RS256, chave RSA de pelo menos 2048 bits, emissor canônico, audiência contendo a URL do recurso, expiração e sujeito válido. O cliente de `azp` ou `client_id` precisa constar na lista permitida. Quando ambos existem, devem coincidir. O transporte exige `mcp:read`; somente as ferramentas de mutação exigem também `mcp:write`. O cache de chaves dura até cinco minutos e limita novas buscas a uma por intervalo de 15 segundos. Uma falha de rede não estende a validade das chaves.

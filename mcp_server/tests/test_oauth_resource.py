@@ -150,7 +150,8 @@ class OAuthTests(unittest.IsolatedAsyncioTestCase):
             OAuthConfig("http://tenant.example/", RESOURCE, frozenset({CLIENT})),
             OAuthConfig("https://tenant.example", RESOURCE, frozenset({CLIENT})),
             OAuthConfig(ISSUER, RESOURCE, frozenset()),
-            OAuthConfig(ISSUER, RESOURCE, frozenset({CLIENT}), "mcp:write"),
+            OAuthConfig(ISSUER, RESOURCE, frozenset({CLIENT}), "outro:read"),
+            OAuthConfig(ISSUER, RESOURCE, frozenset({CLIENT}), "mcp:read", "outro:write"),
         ):
             with self.assertRaises(ValueError):
                 config.validate()
@@ -181,7 +182,7 @@ class OAuthTests(unittest.IsolatedAsyncioTestCase):
                     self.assertEqual(metadata.status_code, 200)
                     self.assertEqual(metadata.json()["resource"], RESOURCE)
                     self.assertEqual(metadata.json()["authorization_servers"], [ISSUER])
-                    self.assertEqual(metadata.json()["scopes_supported"], ["mcp:read"])
+                    self.assertEqual(metadata.json()["scopes_supported"], ["mcp:read", "mcp:write"])
                     self.assertEqual((await http.get("/.well-known/oauth-authorization-server")).status_code, 404)
                     for token, status, error in (
                         (None, 401, "invalid_token"),
@@ -210,7 +211,14 @@ class OAuthTests(unittest.IsolatedAsyncioTestCase):
                     ) as (read, write), ClientSession(read, write) as session:
                         await session.initialize()
                         tools = await session.list_tools()
-                        self.assertEqual({tool.name for tool in tools.tools}, {"verificar_api", "listar_pessoas"})
+                        self.assertEqual(
+                            {tool.name for tool in tools.tools},
+                            {
+                                "verificar_api", "listar_pessoas",
+                                "buscar_contatos", "cadastrar_contato",
+                                "editar_contato",
+                            },
+                        )
                         health = await session.call_tool("verificar_api", {})
                         people = await session.call_tool("listar_pessoas", {"limite": 2, "offset": 1})
                         self.assertFalse(health.is_error)
@@ -218,3 +226,61 @@ class OAuthTests(unittest.IsolatedAsyncioTestCase):
                         self.assertEqual(health.structured_content, {"status": "ok"})
                         self.assertEqual(people.structured_content, {"result": [{"id": 1, "nome": "Pessoa fictícia"}]})
                     self.assertEqual(api.call_count, 2)
+
+
+    async def test_agenda_pelo_cliente_mcp(self):
+        app = server.create_server(CONFIG, self.verifier).streamable_http_app(
+            stateless_http=True, json_response=True
+        )
+        contato = {"id": 1, "nome": "Pessoa fictícia", "telefone": "00000000001"}
+
+        def api_response(request, *, timeout):
+            if request.get_method() == "GET":
+                self.assertEqual(request.get_header("X-mcp-token"), "token-read")
+                self.assertIn("/mcp/contatos/busca?nome=", request.full_url)
+                return io.StringIO(json.dumps([contato]))
+            self.assertEqual(request.get_header("X-mcp-write-token"), "token-write")
+            if request.get_method() == "POST":
+                self.assertEqual(json.loads(request.data)["telefone"], contato["telefone"])
+                return io.StringIO(json.dumps(contato))
+            self.assertEqual(request.get_method(), "PATCH")
+            self.assertEqual(json.loads(request.data), {"nome": "Pessoa revisada"})
+            return io.StringIO(json.dumps({**contato, "nome": "Pessoa revisada"}))
+
+        with TemporaryDirectory() as temp:
+            read_path, write_path = Path(temp) / "read", Path(temp) / "write"
+            read_path.write_text("token-read", encoding="utf-8")
+            write_path.write_text("token-write", encoding="utf-8")
+            with patch.object(server, "TOKEN_PATH", read_path), patch.object(
+                server, "WRITE_TOKEN_PATH", write_path
+            ), patch.object(server, "urlopen", side_effect=api_response) as api:
+                async with app.router.lifespan_context(app):
+                    for allowed in (False, True):
+                        scope = "mcp:read mcp:write" if allowed else "mcp:read"
+                        async with httpx2.AsyncClient(
+                            transport=httpx2.ASGITransport(app=app),
+                            base_url="http://127.0.0.1:8001",
+                            headers={"Authorization": f"Bearer {self.token(scope=scope)}"},
+                        ) as http:
+                            async with streamable_http_client(
+                                "http://127.0.0.1:8001/mcp", http_client=http
+                            ) as (read, write), ClientSession(read, write) as session:
+                                await session.initialize()
+                                found = await session.call_tool("buscar_contatos", {"nome": "Pessoa"})
+                                self.assertEqual(found.structured_content, {"result": [contato]})
+                                created = await session.call_tool("cadastrar_contato", {
+                                    "nome": contato["nome"], "telefone": contato["telefone"]
+                                })
+                                updated = await session.call_tool("editar_contato", {
+                                    "pessoa_id": contato["id"], "nome": "Pessoa revisada"
+                                })
+                                if not allowed:
+                                    self.assertTrue(created.is_error)
+                                    self.assertTrue(updated.is_error)
+                                    self.assertEqual(api.call_count, 1)
+                                else:
+                                    self.assertEqual(created.structured_content, contato)
+                                    self.assertEqual(updated.structured_content, {
+                                        **contato, "nome": "Pessoa revisada"
+                                    })
+                    self.assertEqual(api.call_count, 4)
