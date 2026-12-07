@@ -73,3 +73,7 @@ O catálogo disponibilizado pela instalação do Laboratório MCP WEB nesta sess
 ## Leitura validada no Laboratório MCP WEB
 
 Em uma nova sessão do ChatGPT, o catálogo do app passou a expor `buscar_contatos`, `cadastrar_contato` e `editar_contato`, além das duas ferramentas anteriores. A consulta pelo nome de teste e a consulta inversa pelo telefone, normalizado para dígitos, retornaram o mesmo registro fictício com ID, nome e telefone. O catálogo não ofereceu exclusão. Não houve escrita nesta etapa; cadastro, edição, duplicatas e o bloqueio de escrita para um usuário de leitura ainda precisam ser validados com OAuth real.
+
+## Cadastro pelo Laboratório MCP WEB
+
+Uma tentativa de cadastro fictício pela ferramenta `cadastrar_contato` no ChatGPT retornou `INVALID_ARGUMENT`, tanto com o telefone formatado quanto só com dígitos. Consultas posteriores por nome e telefone não localizaram o contato. O erro apresentado pelo cliente não esclarece se a chamada chegou ao servidor nem se a sessão tinha `mcp:write`; verificar o escopo efetivo e o retorno sanitizado no próximo ensaio. Nenhum dado de contato ou credencial foi registrado neste relatório.
