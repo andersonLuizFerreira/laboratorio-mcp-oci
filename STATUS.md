@@ -77,3 +77,7 @@ Em uma nova sessão do ChatGPT, o catálogo do app passou a expor `buscar_contat
 ## Cadastro pelo Laboratório MCP WEB
 
 Uma tentativa de cadastro fictício pela ferramenta `cadastrar_contato` no ChatGPT retornou `INVALID_ARGUMENT`, tanto com o telefone formatado quanto só com dígitos. Consultas posteriores por nome e telefone não localizaram o contato. O erro apresentado pelo cliente não esclarece se a chamada chegou ao servidor nem se a sessão tinha `mcp:write`; verificar o escopo efetivo e o retorno sanitizado no próximo ensaio. Nenhum dado de contato ou credencial foi registrado neste relatório.
+
+## Diagnóstico da permissão de escrita no Auth0
+
+Na API do Auth0 correspondente ao endpoint `/mcp`, `mcp:read` era a única permissão cadastrada. O cliente OAuth do laboratório tinha acesso delegado à única permissão existente. Portanto, `mcp:write`, embora anunciado nos metadados do servidor, não estava disponível para concessão pelo Auth0. A configuração foi apenas consultada. Para o novo teste, cadastrar a permissão de escrita, restringi-la ao cliente e usuário de teste e renovar o consentimento solicitando a permissão explicitamente.
