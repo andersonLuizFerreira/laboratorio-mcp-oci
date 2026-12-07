@@ -1,8 +1,9 @@
 import json
 import os
+from functools import wraps
 from pathlib import Path
 from typing import Annotated
-from urllib.parse import urlencode
+from urllib.parse import urlencode, urlsplit
 from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
 
@@ -10,7 +11,7 @@ from mcp.server.auth.middleware.auth_context import get_access_token
 from mcp.server.auth.routes import create_protected_resource_routes
 from mcp.server.auth.settings import AuthSettings
 from mcp.server.mcpserver import MCPServer
-from mcp.types import ToolAnnotations
+from mcp.types import CallToolResult, TextContent, ToolAnnotations
 from pydantic import AnyHttpUrl, Field
 
 from oauth_resource import Auth0TokenVerifier, OAuthConfig
@@ -62,10 +63,14 @@ def _ler_json(requisicao: Request, *, timeout: int = 10):
         raise ValueError("API interna indisponível.") from None
 
 
+class _EscritaNaoAutorizada(PermissionError):
+    pass
+
+
 def _exigir_escrita() -> None:
     access_token = get_access_token()
     if access_token is None or WRITE_SCOPE not in access_token.scopes:
-        raise PermissionError(
+        raise _EscritaNaoAutorizada(
             "A operação exige consentimento para o escopo mcp:write."
         )
 
@@ -173,11 +178,43 @@ def create_server(config: OAuthConfig, verifier: Auth0TokenVerifier | None = Non
         readOnlyHint=False, destructiveHint=False,
         idempotentHint=False, openWorldHint=False,
     )
-    server.tool(annotations=leitura)(verificar_api)
-    server.tool(annotations=leitura)(listar_pessoas)
-    server.tool(annotations=leitura)(buscar_contatos)
-    server.tool(annotations=escrita)(cadastrar_contato)
-    server.tool(annotations=escrita)(editar_contato)
+    resource_url = urlsplit(config.resource)
+    metadata_url = (
+        f"{resource_url.scheme}://{resource_url.netloc}"
+        f"/.well-known/oauth-protected-resource{resource_url.path.rstrip('/')}"
+    )
+    desafio_escrita = (
+        f'Bearer error="insufficient_scope", scope="{config.read_scope} {config.write_scope}", '
+        f'resource_metadata="{metadata_url}"'
+    )
+
+    def com_desafio_oauth(tool):
+        @wraps(tool)
+        def executar(*args, **kwargs):
+            try:
+                return tool(*args, **kwargs)
+            except _EscritaNaoAutorizada as erro:
+                return CallToolResult(
+                    content=[TextContent(type="text", text=str(erro))],
+                    is_error=True,
+                    _meta={"mcp/www_authenticate": [desafio_escrita]},
+                )
+        return executar
+
+    # Clients discover the scopes for each operation through tools/list.
+    # These declarations do not grant access; the transport and tool still enforce it.
+    for tool in (verificar_api, listar_pessoas, buscar_contatos):
+        server.add_tool(
+            tool, annotations=leitura,
+            meta={"securitySchemes": [{"type": "oauth2", "scopes": [config.read_scope]}]},
+        )
+    for tool in (cadastrar_contato, editar_contato):
+        server.add_tool(
+            com_desafio_oauth(tool), annotations=escrita,
+            meta={"securitySchemes": [{
+                "type": "oauth2", "scopes": [config.read_scope, config.write_scope],
+            }]},
+        )
     return server
 
 

@@ -219,6 +219,19 @@ class OAuthTests(unittest.IsolatedAsyncioTestCase):
                                 "editar_contato",
                             },
                         )
+                        expected_scopes = {
+                            "verificar_api": ["mcp:read"],
+                            "listar_pessoas": ["mcp:read"],
+                            "buscar_contatos": ["mcp:read"],
+                            "cadastrar_contato": ["mcp:read", "mcp:write"],
+                            "editar_contato": ["mcp:read", "mcp:write"],
+                        }
+                        for tool in tools.tools:
+                            descriptor = tool.model_dump(by_alias=True)
+                            self.assertEqual(
+                                descriptor["_meta"]["securitySchemes"],
+                                [{"type": "oauth2", "scopes": expected_scopes[tool.name]}],
+                            )
                         health = await session.call_tool("verificar_api", {})
                         people = await session.call_tool("listar_pessoas", {"limite": 2, "offset": 1})
                         self.assertFalse(health.is_error)
@@ -277,6 +290,15 @@ class OAuthTests(unittest.IsolatedAsyncioTestCase):
                                 if not allowed:
                                     self.assertTrue(created.is_error)
                                     self.assertTrue(updated.is_error)
+                                    for response in (created, updated):
+                                        self.assertEqual(
+                                            response.model_dump(by_alias=True)["_meta"],
+                                            {"mcp/www_authenticate": [
+                                                'Bearer error="insufficient_scope", '
+                                                'scope="mcp:read mcp:write", '
+                                                f'resource_metadata="https://mcp-teste.example{METADATA}"'
+                                            ]},
+                                        )
                                     self.assertEqual(api.call_count, 1)
                                 else:
                                     self.assertEqual(created.structured_content, contato)
