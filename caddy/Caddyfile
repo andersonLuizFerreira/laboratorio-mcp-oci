@@ -1,5 +1,10 @@
 laborat-anderson.ddns.net {
-    @mcp_interno path /internal/mcp /internal/mcp/*
+    @mcp_publico path /mcp /.well-known/oauth-protected-resource/mcp
+    handle @mcp_publico {
+        reverse_proxy mcp:8001
+    }
+
+    @mcp_interno path /internal/mcp /internal/mcp/* /mcp/*
     respond @mcp_interno "Not Found" 404
 
     reverse_proxy api:8000

@@ -2,7 +2,7 @@
 
 ## Objetivo e escopo
 
-Este repositório público é um laboratório educacional de Anderson Luiz Ferreira. O objetivo atual é concluir a integração de um cliente MCP externo autenticado via OAuth com o servidor MCP da VM Oracle Cloud, realizar testes reais e registrar o aprendizado. A VM será reaproveitada para um CRM somente após a conclusão do laboratório e autorização do responsável. Preservar o plano gratuito e evitar serviços desnecessariamente pesados.
+Este repositório apresenta o cadastro web e o Laboratório MCP WEB de Anderson Luiz Ferreira. A integração entre ChatGPT, Auth0, FastAPI e PostgreSQL compõe a arquitetura de referência. Preserve o plano gratuito e evite serviços desnecessariamente pesados.
 
 ## Coordenação entre agentes
 
@@ -20,7 +20,7 @@ Este repositório público é um laboratório educacional de Anderson Luiz Ferre
 - Servidor MCP em mcp_server/server.py, com Streamable HTTP e ferramentas verificar_api e listar_pessoas.
 - Integração interna MCP → FastAPI via X-MCP-Token; a rota GET /mcp/pessoas devolve apenas id e nome.
 - Interface humana → FastAPI via sessão/cookie e proteção CSRF.
-- O acesso externo MCP via HTTPS e OAuth é o objetivo pendente, não um recurso comprovadamente concluído. Conferir configuração e testes atuais antes de atualizar esse diagnóstico.
+- O ChatGPT acessa o MCP por HTTPS e OAuth. Confirme o comportamento das duas ferramentas após alterações no transporte ou na autorização.
 - Manter separados o token interno da API, a autenticação web e o OAuth do cliente externo. Não expor a API ou o banco diretamente para viabilizar MCP.
 - Verificar versões instaladas e documentação oficial do SDK MCP e da OpenAI antes de escolher bibliotecas, interfaces ou requisitos de OAuth. Priorizar implementação consolidada, Authorization Code com PKCE S256, descoberta de metadados, validação de emissor, audiência/recurso, expiração e escopos conforme requisitos aplicáveis. Não implementar criptografia própria nem publicar uma rota MCP desprotegida.
 
