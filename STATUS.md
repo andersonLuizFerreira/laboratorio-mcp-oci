@@ -81,3 +81,9 @@ Uma tentativa de cadastro fictício pela ferramenta `cadastrar_contato` no ChatG
 ## Diagnóstico da permissão de escrita no Auth0
 
 Na API do Auth0 correspondente ao endpoint `/mcp`, `mcp:read` era a única permissão cadastrada. O cliente OAuth do laboratório tinha acesso delegado à única permissão existente. Portanto, `mcp:write`, embora anunciado nos metadados do servidor, não estava disponível para concessão pelo Auth0. A configuração foi apenas consultada. Para o novo teste, cadastrar a permissão de escrita, restringi-la ao cliente e usuário de teste e renovar o consentimento solicitando a permissão explicitamente.
+
+## Publicação da PR #3: escopos por ferramenta
+
+A revisão de código `36048fb9cff6cd9aa1da470265ed7c9d54659709` foi publicada na VM. Somente o MCP foi reconstruído e reiniciado; FastAPI e Caddy mantiveram os mesmos containers e o banco não foi alterado. O Compose passou em `config --quiet` e a imagem anterior foi preservada com uma tag de reversão. O arquivo de código dentro do novo container correspondeu à revisão por checksum. As montagens internas permanecem legíveis; nenhum conteúdo delas foi exposto.
+
+A primeira tentativa parou antes do rebuild devido às permissões do arquivo no checkout e voltou à revisão anterior. Na segunda, a permissão de leitura foi restaurada antes do build. Após a troca, `/mcp` sem autenticação respondeu 401, a saúde retornou `ok` e o conector existente continuou encontrando um contato fictício. A configuração do Auth0 não foi alterada. Ainda faltam a concessão restrita de `mcp:write`, atualização do catálogo e do consentimento do conector, e validação real de escrita.
