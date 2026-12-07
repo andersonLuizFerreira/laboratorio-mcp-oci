@@ -2,7 +2,7 @@
 
 **Anderson Luiz Ferreira · Engenharia de Software**
 
-Uma mesma base de pessoas fictícias atende dois clientes com permissões diferentes. No navegador, o operador cadastra, consulta, edita e exclui pessoas. No ChatGPT, o conector **Laboratório MCP WEB** consulta a saúde da API e lista IDs e nomes. O telefone integra o cadastro web e fica fora do contrato MCP.
+Uma mesma base de pessoas fictícias atende dois clientes com permissões diferentes. No navegador, o operador cadastra, consulta, edita e exclui pessoas. No ChatGPT, o conector **Laboratório MCP WEB** consulta a saúde da API, preserva a listagem resumida e permite buscar contatos. Cadastro e edição explícita por ID exigem consentimento adicional para `mcp:write`; não existe ferramenta MCP de exclusão.
 
 ```mermaid
 flowchart TD
@@ -37,4 +37,4 @@ Comece em [main.js](backend/frontend/main.js). A submissão do formulário escol
 
 ## Resultado verificável
 
-Em uma conversa do ChatGPT com o conector selecionado, `verificar_api` retornou `{"status":"ok"}`. Uma chamada de `listar_pessoas` retornou sete registros com os campos `id` e `nome`. A quantidade é uma observação da execução e varia com o conteúdo do banco. O [roteiro de aceitação](docs/operacao.md) permite repetir a experiência com dados próprios.
+As evidências da revisão base para `verificar_api` e `listar_pessoas` permanecem documentadas. A agenda com busca e escrita ainda requer execução independente da suíte, PostgreSQL de teste e homologação pelo ChatGPT antes de qualquer integração à `main` ou implantação. Consulte [STATUS.md](STATUS.md) e o [roteiro de aceitação](docs/operacao.md).

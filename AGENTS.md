@@ -17,10 +17,10 @@ Este repositório apresenta o cadastro web e o Laboratório MCP WEB de Anderson 
 ## Arquitetura de referência
 
 - Ubuntu na Oracle Cloud, Docker Compose, Caddy, FastAPI (Python), frontend HTML/JavaScript e PostgreSQL no Supabase.
-- Servidor MCP em mcp_server/server.py, com Streamable HTTP e ferramentas verificar_api e listar_pessoas.
+- Servidor MCP em mcp_server/server.py com Streamable HTTP, saúde, listagem, busca, cadastro e edição. Não há exclusão via MCP.
 - Integração interna MCP → FastAPI via X-MCP-Token; a rota GET /mcp/pessoas devolve apenas id e nome.
 - Interface humana → FastAPI via sessão/cookie e proteção CSRF.
-- O ChatGPT acessa o MCP por HTTPS e OAuth. Confirme o comportamento das duas ferramentas após alterações no transporte ou na autorização.
+- O ChatGPT acessa o MCP por HTTPS e OAuth. Confirme o comportamento de todas as ferramentas após alterações no transporte ou na autorização.
 - Manter separados o token interno da API, a autenticação web e o OAuth do cliente externo. Não expor a API ou o banco diretamente para viabilizar MCP.
 - Verificar versões instaladas e documentação oficial do SDK MCP e da OpenAI antes de escolher bibliotecas, interfaces ou requisitos de OAuth. Priorizar implementação consolidada, Authorization Code com PKCE S256, descoberta de metadados, validação de emissor, audiência/recurso, expiração e escopos conforme requisitos aplicáveis. Não implementar criptografia própria nem publicar uma rota MCP desprotegida.
 
@@ -37,7 +37,7 @@ Este repositório apresenta o cadastro web e o Laboratório MCP WEB de Anderson 
 - Nunca versionar ou revelar .env reais, secrets/, tokens, client secrets, senhas, hashes de credenciais reais, cookies, chaves privadas, dumps ou dados pessoais.
 - Usar exemplos fictícios e arquivos locais de segredo com permissões adequadas. Não imprimir valores de credenciais em respostas, logs ou comandos compartilhados.
 - Revisar diff e arquivos staged antes de commit/push. .gitignore não protege conteúdo já versionado.
-- Preservar o princípio do menor privilégio. MCP permanece somente leitura enquanto o responsável não aprovar alteração de escopo.
+- Preservar o princípio do menor privilégio. A leitura exige mcp:read. Somente cadastro e edição podem usar mcp:write, delegado separadamente e verificado a cada chamada.
 - Não abrir portas internas publicamente, desativar TLS ou contornar validações de OAuth para obter um teste aparentemente bem-sucedido.
 - Não excluir VM, banco Supabase, volumes, dados ou recursos compartilhados; não executar prune indiscriminado ou migrações destrutivas sem autorização específica.
 - Se for detectada exposição de credencial, comunicar o problema sem reproduzir o valor e recomendar revogação/rotação.
