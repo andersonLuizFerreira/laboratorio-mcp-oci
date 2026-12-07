@@ -63,3 +63,9 @@ Roteiro e código consultados na `main` em `10756a056ed61055c56bf5a371a949e89a41
 | ChatGPT, chamada a `buscar_contatos` | **Bloqueada pelo catálogo desta sessão.** A ferramenta não estava disponível para chamada. |
 
 O código em `main` registra `buscar_contatos`. O catálogo observado no ChatGPT não confirma quais ferramentas o servidor anuncia diretamente. Para concluir, em um ambiente com acesso ao endpoint público na porta 443, concluir o login e o consentimento OAuth para `mcp:read` em um cliente MCP compatível, executar `tools/list` e, se a busca estiver anunciada, consultar o contato fictício e conferir os três campos. Repetir no ChatGPT quando o catálogo expuser a ferramenta.
+
+## Leitura autenticada no endpoint implantado
+
+Em 07/12, um cliente local concluiu o fluxo de autorização do Auth0 com `mcp:read` e consultou o endpoint público por HTTPS (porta 443), via Streamable HTTP. O `tools/list` anunciou `verificar_api`, `listar_pessoas`, `buscar_contatos`, `cadastrar_contato` e `editar_contato`. O catálogo não ofereceu exclusão. A chamada a `buscar_contatos` por nome retornou um registro fictício com ID, nome e telefone; os valores não são publicados.
+
+O catálogo disponibilizado pela instalação do Laboratório MCP WEB nesta sessão continua limitado a saúde e listagem. O teste direto confirma a busca no servidor, não no ChatGPT. Nenhum contato foi alterado e não houve teste de mutação ou de busca por telefone nesta sessão.
