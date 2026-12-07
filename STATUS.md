@@ -50,3 +50,16 @@ O Compose passou em `config --quiet` com o override local `compose.agenda-local.
 - **FastAPI em teste isolado:** a tentativa com a imagem de produção parou na importação dos testes por falta de `httpx2`. Os três testes anteriores permanecem evidência da revisão, não desta execução.
 - **Conector Laboratório MCP WEB:** saúde e listagem responderam. A sessão ainda expõe apenas essas duas ferramentas. A atualização do catálogo e a aceitação da agenda pelo ChatGPT permanecem pendentes.
 - **Auth0 e cliente MCP autenticado:** falta confirmar acesso administrativo ao tenant e o par usuário/cliente de teste autorizado, delegar `mcp:write` somente a esse par e renovar o consentimento. Falta repetir o fluxo com um token real de leitura e outro de leitura e escrita. A aceitação de ponta a ponta permanece pendente.
+
+## Homologação de leitura após a PR #2 — 2026-12-07
+
+Roteiro e código consultados na `main` em `10756a056ed61055c56bf5a371a949e89a4138ea`. A última revisão implantada registrada neste arquivo é `6e93651a6028ca37acc1967371e9ea69eade153e`. O SHA em execução não foi aferido nesta sessão.
+
+| Verificação | Resultado observado |
+|---|---|
+| Servidor HTTPS, Streamable HTTP e `tools/list` com OAuth `mcp:read` | **Bloqueada.** O teste de conectividade com `curl.exe` para o endpoint público `/mcp` retornou erro 6 (falha de resolução do host). O teste DNS no terminal retornou acesso negado. Não foi possível estabelecer a sessão OAuth ou obter o catálogo do servidor. |
+| Servidor, chamada autenticada a `buscar_contatos` | **Pendente.** Sem sessão OAuth e sem o resultado de `tools/list`, a chamada não foi executada. O retorno de ID, nome e telefone segue sem validação. |
+| Catálogo do Laboratório MCP WEB no ChatGPT | Anunciou apenas `verificar_api` e `listar_pessoas`. A primeira retornou `status: ok`. A segunda respondeu com os campos `id` e `nome`. |
+| ChatGPT, chamada a `buscar_contatos` | **Bloqueada pelo catálogo desta sessão.** A ferramenta não estava disponível para chamada. |
+
+O código em `main` registra `buscar_contatos`. O catálogo observado no ChatGPT não confirma quais ferramentas o servidor anuncia diretamente. Para concluir, em um ambiente com acesso ao endpoint público na porta 443, concluir o login e o consentimento OAuth para `mcp:read` em um cliente MCP compatível, executar `tools/list` e, se a busca estiver anunciada, consultar o contato fictício e conferir os três campos. Repetir no ChatGPT quando o catálogo expuser a ferramenta.
