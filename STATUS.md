@@ -87,3 +87,7 @@ Na API do Auth0 correspondente ao endpoint `/mcp`, `mcp:read` era a única permi
 A revisão de código `36048fb9cff6cd9aa1da470265ed7c9d54659709` foi publicada na VM. Somente o MCP foi reconstruído e reiniciado; FastAPI e Caddy mantiveram os mesmos containers e o banco não foi alterado. O Compose passou em `config --quiet` e a imagem anterior foi preservada com uma tag de reversão. O arquivo de código dentro do novo container correspondeu à revisão por checksum. As montagens internas permanecem legíveis; nenhum conteúdo delas foi exposto.
 
 A primeira tentativa parou antes do rebuild devido às permissões do arquivo no checkout e voltou à revisão anterior. Na segunda, a permissão de leitura foi restaurada antes do build. Após a troca, `/mcp` sem autenticação respondeu 401, a saúde retornou `ok` e o conector existente continuou encontrando um contato fictício. A configuração do Auth0 não foi alterada. Ainda faltam a concessão restrita de `mcp:write`, atualização do catálogo e do consentimento do conector, e validação real de escrita.
+
+## Concessão de escrita e renovação da conexão
+
+No Auth0, os escopos `mcp:read` e `mcp:write` foram concedidos de forma delegada ao aplicativo de teste e atribuídos diretamente à conta usada no ensaio. Os demais aplicativos e o acesso anônimo ficaram sem concessões para essa API. A sessão antiga do ChatGPT retornou `UNAUTHORIZED` com indicação de escopo insuficiente e solicitação para autenticar novamente. O cadastro não foi gravado. A reconexão com novo consentimento e a prova de escrita continuam pendentes.
